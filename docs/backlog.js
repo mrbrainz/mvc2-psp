@@ -191,6 +191,7 @@ window.BACKLOG = {
    "size": "L",
    "status": "Backlog",
    "depends": [
+    "P134",
     "P25",
     "P31",
     "P13",
@@ -334,6 +335,80 @@ window.BACKLOG = {
    "title": "Check the XMB music encoder on Windows and Linux",
    "description": "mvc2-snd0 and the workflow's snd0 jobs have only run as a local macOS build. Run psp-release by hand (workflow_dispatch) after pushing, then check the packages.",
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
+  },
+  {
+   "id": "P132",
+   "order": 39,
+   "phase": "P2",
+   "size": "S",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/render/r_gu.c",
+    "port/render/r_gu_mesh.c"
+   ],
+   "title": "Bug: CAPCOM logo flickers while it zooms in at boot",
+   "description": "Player report: the CAPCOM logo that scales in before the attract title flickers on hardware. Capture it frame by frame (PPSSPP, then hardware), compare with the wasm build at the same frames, and find whether it is frame skip showing an in-between frame, a draw dropped from the mesh path, or depth/scissor on the scaled quad.",
+   "done_when": "The logo zoom shows no flicker on hardware, and its PPSSPP frames match the wasm reference."
+  },
+  {
+   "id": "P133",
+   "order": 40,
+   "phase": "P2",
+   "size": "M",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/render/r_gu.c",
+    "port/render/r_gu_char.c"
+   ],
+   "title": "Bug: texture glitches on the win quote screen",
+   "description": "Player report: after 3v3 matches, while the winner's quote is on screen, textures glitch. Write a script that reaches the win quote, capture it in PPSSPP and on hardware, and compare with the wasm build. Suspects: texture cache or VRAM eviction with the large portrait and text textures, or a stale palette.",
+   "done_when": "The script's win quote frames match the wasm reference in PPSSPP and look right on hardware, across a few characters."
+  },
+  {
+   "id": "P134",
+   "order": 44,
+   "phase": "P4",
+   "size": "M",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/docs/PSP.md"
+   ],
+   "title": "Hardware speed: profile where it is still slow",
+   "description": "Players report slow places in the current release. Find which scenes (fights by stage and team, supers, select, win screens), profile them on a PSP-2003 with PROFILE=1, and rank the hotspots against the last figures in PSP.md. Each fix worth doing becomes its own ticket under P41.",
+   "done_when": "PSP.md has a dated per-scene profile of the current build, and a ticket exists for each hotspot worth fixing."
+  },
+  {
+   "id": "P135",
+   "order": 41,
+   "phase": "P2",
+   "size": "S",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/render/r_gu.c"
+   ],
+   "title": "Widescreen: check if a native 16:9 view is possible",
+   "description": "Feature request: native widescreen (480x272) rather than stretching 640x448. Find out PSP-side, without touching src/: whether stage backgrounds have art past the 4:3 edges, how the camera and off-screen culling limit what is drawn, and where the HUD is anchored. It shows more than the arcade, so it can only be an opt-in setting, never the default.",
+   "done_when": "PSP.md records what a 16:9 view would show per stage and what it needs, with a go/no-go and, on go, the implementation ticket."
+  },
+  {
+   "id": "P136",
+   "order": 42,
+   "phase": "P2",
+   "size": "L",
+   "status": "Backlog",
+   "depends": [
+    "P135"
+   ],
+   "read": [
+    "port/render/r_gu.c"
+   ],
+   "title": "Widescreen: native 16:9 view as an opt-in setting",
+   "description": "Implement the approach P135 settles on: a wider projection and canvas, culling widened to match, HUD kept at the screen edges, and a setting beside FIT/STRETCH (off by default).",
+   "done_when": "With the setting on, attract, select, fights and win screens fill 480x272 without stretched art, holes in the stage or clipped sprites, on hardware; with it off, frames are unchanged."
   }
  ]
 };
