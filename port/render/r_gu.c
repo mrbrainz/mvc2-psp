@@ -565,17 +565,25 @@ static uint32_t color_flat(uint32_t c)
 }
 
 /* GS: larger Z is nearer; depth buffer cleared to 0, tested GEQUAL.
- * The game's depths all sit at the far end (stage meshes at NDC -1.000 to
- * -0.998, sprites to -0.78): a 16-bit buffer over the whole range left the
- * water and riverbed ~65 steps, so they z-fought (P28). DEPTH_ZOOM spreads
- * [-1, -1 + 2/DEPTH_ZOOM] over the buffer, nearer clamps to the top; meshes
- * get the same map (r_gu_mesh_draw). */
+ * The game's depths mostly sit at the far end (stage meshes at NDC -1.000
+ * to -0.998, sprites to -0.78): a 16-bit buffer over the whole range left
+ * the water and riverbed ~65 steps, so they z-fought (P28).  The far window
+ * [-1, -1 + 2/DEPTH_ZOOM] gets the buffer below DEPTH_SPLIT (GE NDC); the
+ * rest (menus, the win screen's ranking, the ending's logo) the part above,
+ * one linear map for all, so meshes there keep their order against each
+ * other (P133: each one had its own anchor, and the win screen's ranking
+ * rows showed through what hides them).  Meshes get the same map
+ * (depth_zoom). */
 #define DEPTH_ZOOM 8.f
-/* GS: larger Z is nearer; depth buffer cleared to 0, tested GEQUAL. */
+#define DEPTH_SPLIT 0.5f
+#define DEPTH_N0 (-1.f + 2.f / DEPTH_ZOOM)                        /* NDC where the far window ends */
+#define DEPTH_K1 ((DEPTH_SPLIT + 1.f) * DEPTH_ZOOM * 0.5f)         /* far window: GE NDC = -1 + (z + 1) * K1 */
+#define DEPTH_K2 ((1.f - DEPTH_SPLIT) / (1.f - DEPTH_N0))          /* nearer: GE NDC = SPLIT + (z - N0) * K2 */
 static float depth_of(float z)
 {
-    float d = -z;
-    d = (d + 1.f) * (DEPTH_ZOOM * 0.5f);
+    float n = -z, d;
+    d = n <= DEPTH_N0 ? -1.f + (n + 1.f) * DEPTH_K1 : DEPTH_SPLIT + (n - DEPTH_N0) * DEPTH_K2;
+    d = (d + 1.f) * 0.5f;
     d = d < 0.f ? 0.f : d > 1.f ? 1.f : d;
     return d * 65535.f;
 }
@@ -1410,25 +1418,23 @@ static void ge_mesh_emit(const GuTexScaleArgs *ts, const float *proj, const void
  * (ou, ov) in texture units of the handle's w x h.  ge_verts: where the GE
  * reads the same vertices (P108 VRAM copy), NULL = verts; ge_idx likewise for idx. */
 typedef struct GuVtxIdx { float u, v; uint32_t c; float x, y, z; } GuVtxIdx;   /* r_gu_mesh.c GVtx layout */
-/* depth zoom: z' = (z + w) * DEPTH_ZOOM - w, as depth_of.  A mesh
-     * wholly nearer than the zoomed window (the ending's CAPCOM logo at
-     * NDC -0.6) would land past the GE's depth range and be dropped;
-     * depth_of clamps such depths to the top, so clamp the mesh too
-     * (sampled from a few of its vertices) */
+/* depth zoom: the map of depth_of, chosen per mesh from a few sampled
+ * vertices: the nearer part when any of them is nearer than the far window
+ * (whose map would put such a vertex past the GE's depth range, where it is
+ * dropped; the nearer part keeps all of [-1, 1] inside it). */
 static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int count)
 {
     const GuVtxIdx *vv = (const GuVtxIdx *)verts;
-    int near = 1, flat = 1;
-    float zs = -1.f, lo = 9.f, hi = -9.f;
+    int near = 0, flat = 1;
+    float lo = 9.f, hi = -9.f;
     for (int k = 0; k < 4; k++) {
         const float *q = &vv[idx[k * (count - 1) / 3]].x;
         float zc = q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14];
         float wc = q[0] * m[3] + q[1] * m[7] + q[2] * m[11] + m[15];
-        if (!(wc > 0.f)) { near = flat = 0; break; }
+        if (!(wc > 0.f)) { flat = 0; continue; }
         if (zc / wc < lo) lo = zc / wc;
         if (zc / wc > hi) hi = zc / wc;
-        if (near) near = zc / wc > -1.f + 2.f / DEPTH_ZOOM;
-        if (near && zc / wc > zs) zs = zc / wc;
+        if (zc / wc > DEPTH_N0) near = 1;
     }
     /* P132: a flat mesh whose layers lie within FLAT_NDC (about two 16-bit
      * depth steps after the zoom) of each other.  The attract "CAPCOM
@@ -1436,9 +1442,9 @@ static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int cou
      * behind: about one step, so as it scaled the two rounded to the same
      * depth on some frames and the outline (drawn later, GEQUAL) hid the
      * face.  Such a mesh's depths are spread up to FLAT_SPREAD times
-     * about its nearest layer, which keeps its depth.  The full scan runs only when
-     * the samples already look flat. */
-#define FLAT_NDC (4.f / 65535.f / DEPTH_ZOOM)
+     * about its nearest layer, which keeps its depth.  The full scan runs
+     * only when the samples already look flat. */
+#define FLAT_NDC (4.f / 65535.f / DEPTH_K1)
 #define FLAT_SPREAD 16.f
     if (flat && hi - lo < FLAT_NDC) {
         for (int k = 0; k < count && flat; k++) {
@@ -1460,11 +1466,11 @@ static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int cou
                     m[r * 4 + 2] = m[r * 4 + 2] * k + m[r * 4 + 3] * hi * (1.f - k);
         }
     }
-    /* near: the same zoom, anchored so the mesh's nearest sampled depth
-     * sits just under the top (its layers keep their order) */
-    for (int r = 0; r < 4; r++)
-        m[r * 4 + 2] = near ? m[r * 4 + 2] * DEPTH_ZOOM + m[r * 4 + 3] * (0.999f - zs * DEPTH_ZOOM)
-                            : (m[r * 4 + 2] + m[r * 4 + 3]) * DEPTH_ZOOM - m[r * 4 + 3];
+    {   /* z' = a z + b w: GE NDC = a NDC + b */
+        const float a = near ? DEPTH_K2 : DEPTH_K1, b = near ? DEPTH_SPLIT - DEPTH_N0 * DEPTH_K2 : DEPTH_K1 - 1.f;
+        for (int r = 0; r < 4; r++)
+            m[r * 4 + 2] = m[r * 4 + 2] * a + m[r * 4 + 3] * b;
+    }
 }
 
 static int mesh_emit(const float clip[16], uint32_t tex, const void *verts, const void *ge_verts, const uint16_t *idx,

@@ -1360,6 +1360,22 @@ window.BACKLOG_ARCHIVE = [
   "note": "psp_main.c clears mvc2_unlock_all unless settings.txt has unlock=all. Hardware (PSPLink, 2026-11-25): stock shows locked slots and the cursor moves after a pick; unlock=all gives the full roster and duplicate picks; a stock arcade run, a shop buy (No.30) and a save, then a restart, keep the bought character. Saving needed a fix: every save mode failed on hardware (0x80110388) with the SDK's 1536-byte param size; psp_save.c now passes 1480."
  },
  {
+  "id": "P133",
+  "order": 40,
+  "phase": "P2",
+  "size": "M",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/render/r_gu.c",
+   "port/render/r_gu_char.c"
+  ],
+  "title": "Bug: texture glitches on the win quote screen",
+  "description": "Player report: after 3v3 matches, while the winner's quote is on screen, textures glitch. Write a script that reaches the win quote, capture it in PPSSPP and on hardware, and compare with the wasm build. Suspects: texture cache or VRAM eviction with the large portrait and text textures, or a stale palette.",
+  "done_when": "The script's win quote frames match the wasm reference in PPSSPP and look right on hardware, across a few characters.",
+  "note": "Not textures: the win screen's meshes sit nearer than the far depth window, and depth_zoom anchored each one separately, so the ranking's masks failed (rows over the title, missing E, stray digits; PPSSPP too). Now one shared map: far window below DEPTH_SPLIT (0.5), nearer above. Checked on a PSP-2003 and PPSSPP; fight6 shots differ by 2-19 px of depth ties, P132 logo unchanged; the ending's logo not rechecked."
+ },
+ {
   "id": "P105",
   "order": 41,
   "phase": "P4",

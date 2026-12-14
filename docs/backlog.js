@@ -71,6 +71,7 @@ window.BACKLOG = {
   "P13",
   "P130",
   "P132",
+  "P133",
   "P14",
   "P21",
   "P22",
@@ -336,21 +337,6 @@ window.BACKLOG = {
    "title": "Check the XMB music encoder on Windows and Linux",
    "description": "mvc2-snd0 and the workflow's snd0 jobs have only run as a local macOS build. Run psp-release by hand (workflow_dispatch) after pushing, then check the packages.",
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
-  },
-  {
-   "id": "P133",
-   "order": 40,
-   "phase": "P2",
-   "size": "M",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/render/r_gu.c",
-    "port/render/r_gu_char.c"
-   ],
-   "title": "Bug: texture glitches on the win quote screen",
-   "description": "Player report: after 3v3 matches, while the winner's quote is on screen, textures glitch. Write a script that reaches the win quote, capture it in PPSSPP and on hardware, and compare with the wasm build. Suspects: texture cache or VRAM eviction with the large portrait and text textures, or a stale palette.",
-   "done_when": "The script's win quote frames match the wasm reference in PPSSPP and look right on hardware, across a few characters."
   },
   {
    "id": "P134",
