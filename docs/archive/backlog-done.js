@@ -1234,6 +1234,22 @@ window.BACKLOG_ARCHIVE = [
   "note": "r_flush called rec_build (P103), which resets R.cur_tex/cur_mode, before binding the pending 2D batch, so a batch after a recorded mesh drew untextured; the batch now keeps its state across rec_build. Verified on the PSP-2003 over PSPLink (title text readable, fight6 renders); PPSSPP never showed it."
  },
  {
+  "id": "P132",
+  "order": 39,
+  "phase": "P2",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/render/r_gu.c",
+   "port/render/r_gu_mesh.c"
+  ],
+  "title": "Bug: CAPCOM logo flickers while it zooms in at boot",
+  "description": "Player report: the CAPCOM logo that scales in before the attract title flickers on hardware. Capture it frame by frame (PPSSPP, then hardware), compare with the wasm build at the same frames, and find whether it is frame skip showing an in-between frame, a draw dropped from the mesh path, or depth/scissor on the scaled quad.",
+  "done_when": "The logo zoom shows no flicker on hardware, and its PPSSPP frames match the wasm reference.",
+  "note": "The attract CAPCOM PRESENTS logo (not the first one) is one flat mesh: yellow face, then blue outline ~1 depth step behind, so the outline hid the face on some frames (PPSSPP too at one step per frame). depth_zoom now spreads such flat meshes up to 16x about their nearest layer, never past the far end (fight skies). Checked on a PSP-2003 (frame recordings and by eye) and PPSSPP; swaps now wait for vblank; FIXED_STEP=1 test switch added."
+ },
+ {
   "id": "P96",
   "order": 40,
   "phase": "P4",

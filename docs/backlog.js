@@ -70,6 +70,7 @@ window.BACKLOG = {
   "P129",
   "P13",
   "P130",
+  "P132",
   "P14",
   "P21",
   "P22",
@@ -335,21 +336,6 @@ window.BACKLOG = {
    "title": "Check the XMB music encoder on Windows and Linux",
    "description": "mvc2-snd0 and the workflow's snd0 jobs have only run as a local macOS build. Run psp-release by hand (workflow_dispatch) after pushing, then check the packages.",
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
-  },
-  {
-   "id": "P132",
-   "order": 39,
-   "phase": "P2",
-   "size": "S",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/render/r_gu.c",
-    "port/render/r_gu_mesh.c"
-   ],
-   "title": "Bug: CAPCOM logo flickers while it zooms in at boot",
-   "description": "Player report: the CAPCOM logo that scales in before the attract title flickers on hardware. Capture it frame by frame (PPSSPP, then hardware), compare with the wasm build at the same frames, and find whether it is frame skip showing an in-between frame, a draw dropped from the mesh path, or depth/scissor on the scaled quad.",
-   "done_when": "The logo zoom shows no flicker on hardware, and its PPSSPP frames match the wasm reference."
   },
   {
    "id": "P133",

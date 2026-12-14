@@ -215,6 +215,11 @@ int r_init(void)
 
     /* VRAM: draw + display 8888 (512x272 each; 5650 with COLOR16), depth 16-bit */
     sceGuInit();
+    /* P132: sceGuInit leaves sceGuSwapBuffers flipping at the next hsync,
+     * mid-scan: the frame tore, which showed as flicker on fast, sharp
+     * edges (the attract CAPCOM logo's letters).  Flip at the vblank; the
+     * loop waits for it before drawing the next frame (platform_psp.c). */
+    guSwapBuffersBehaviour(PSP_DISPLAY_SETBUF_NEXTFRAME);
     sceGuStart(GU_DIRECT, list_ptr());
     {
         int bpp = present_c16 ? 2 : 4;
@@ -1413,14 +1418,47 @@ typedef struct GuVtxIdx { float u, v; uint32_t c; float x, y, z; } GuVtxIdx;   /
 static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int count)
 {
     const GuVtxIdx *vv = (const GuVtxIdx *)verts;
-    int near = 1;
-    float zs = -1.f;
-    for (int k = 0; k < 4 && near; k++) {
+    int near = 1, flat = 1;
+    float zs = -1.f, lo = 9.f, hi = -9.f;
+    for (int k = 0; k < 4; k++) {
         const float *q = &vv[idx[k * (count - 1) / 3]].x;
         float zc = q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14];
         float wc = q[0] * m[3] + q[1] * m[7] + q[2] * m[11] + m[15];
-        near = wc > 0.f && zc / wc > -1.f + 2.f / DEPTH_ZOOM;
+        if (!(wc > 0.f)) { near = flat = 0; break; }
+        if (zc / wc < lo) lo = zc / wc;
+        if (zc / wc > hi) hi = zc / wc;
+        if (near) near = zc / wc > -1.f + 2.f / DEPTH_ZOOM;
         if (near && zc / wc > zs) zs = zc / wc;
+    }
+    /* P132: a flat mesh whose layers lie within FLAT_NDC (about two 16-bit
+     * depth steps after the zoom) of each other.  The attract "CAPCOM
+     * PRESENTS" logo draws its yellow face, then its blue outline ~3.7e-6
+     * behind: about one step, so as it scaled the two rounded to the same
+     * depth on some frames and the outline (drawn later, GEQUAL) hid the
+     * face.  Such a mesh's depths are spread up to FLAT_SPREAD times
+     * about its nearest layer, which keeps its depth.  The full scan runs only when
+     * the samples already look flat. */
+#define FLAT_NDC (4.f / 65535.f / DEPTH_ZOOM)
+#define FLAT_SPREAD 16.f
+    if (flat && hi - lo < FLAT_NDC) {
+        for (int k = 0; k < count && flat; k++) {
+            const float *q = &vv[idx[k]].x;
+            float zc = q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14];
+            float wc = q[0] * m[3] + q[1] * m[7] + q[2] * m[11] + m[15];
+            if (!(wc > 0.f)) { flat = 0; break; }
+            if (zc / wc < lo) lo = zc / wc;
+            if (zc / wc > hi) hi = zc / wc;
+            flat = hi - lo < FLAT_NDC;
+        }
+        if (flat && hi > lo && !near) {   /* z/w' = hi + (z/w - hi) * k */
+            /* never past the far end: the fight skies sit at NDC -1 and
+             * were dropped when spread; they keep k = 1 */
+            float k = FLAT_SPREAD, room = hi - (-1.f + FLAT_NDC);
+            if ((hi - lo) * k > room) k = room / (hi - lo);
+            if (k > 1.f)
+                for (int r = 0; r < 4; r++)
+                    m[r * 4 + 2] = m[r * 4 + 2] * k + m[r * 4 + 3] * hi * (1.f - k);
+        }
     }
     /* near: the same zoom, anchored so the mesh's nearest sampled depth
      * sits just under the top (its layers keep their order) */

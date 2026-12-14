@@ -216,7 +216,10 @@ static void rt_update(void *u)
     {   /* frame skip (P88): of several steps in one display frame only the
          * last is drawn (r_gu.c r_set_discard); NO_FRAME_SKIP=1 draws all */
         static int skip = -1;
-        if (skip < 0) { skip = getenv("NO_FRAME_SKIP") == NULL; plat_set_frame_skip(skip); }
+        if (skip < 0) {
+            skip = getenv("NO_FRAME_SKIP") == NULL; plat_set_frame_skip(skip);
+            plat_set_fixed_step(getenv("FIXED_STEP") != NULL);   /* testing: one step per display frame (P132 captures) */
+        }
         r_set_discard(skip && !plat_step_is_last());
         { extern void psp_me_spike_step(void); psp_me_spike_step(); }   /* P114 spike */
         { extern void r_gu_me_poll(void); r_gu_me_poll(); }   /* P117: ME back to the firmware for a sleep */

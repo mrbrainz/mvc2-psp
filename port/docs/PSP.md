@@ -77,7 +77,7 @@ Rules (verified by `port/psp/abi_test` in PPSSPP 1.20.4, not yet on hardware):
 `psp_main.c` runs real time by default (boot, then the platform loop until
 HOME -> Exit). `env.txt` next to the EBOOT holds testing switches, one
 `KEY=VALUE` per line: `FRAMES=N` (headless, logic hash every 60 frames),
-`QUIT_AFTER=N`, `PROFILE=1`, and any `MVC2_*` variable (setenv).
+`QUIT_AFTER=N`, `PROFILE=1`, `FIXED_STEP=1` (one logic step per display frame, for frame-by-frame `shot` captures), and any `MVC2_*` variable (setenv).
 
 Run in PPSSPP (memory stick is `~/.config/ppsspp`):
 
