@@ -181,6 +181,13 @@ compared with `compare_ports.py`.
         node build/port-em/mvc2_psp_ref.js --iso <ISO> --frames N --script script.txt
     # PSP: the same MVC2_* lines in env.txt, plus SCRIPT=, QUIT_AFTER=N,
     # NO_FRAME_SKIP=1, MVC2_NO_SAVEDATA=1 (boot as with no savedata)
+    # Dump a window only (MVC2_STATE_DUMP_FROM=N on both sides, QUIT_AFTER /
+    # --frames at its end): a full dump is ~27 KB a frame through sceIo, and
+    # PPSSPP's memory stick timing slows the game to ~1 fps (1.20.4 and 2.0).
+
+PPSSPP 2.0 (2026-12-14, `/Applications/PPSSPP-2.0.app` beside 1.20.4; both
+use `~/.config/ppsspp`): seeds 17 and 40 split at the same frames with the
+same words as on 1.20.4, and the two emulators' dumps compare equal (P123).
 
 Results (PPSSPP, `unlock=all`, seeds 1, 17, 40, 240; seed 1 also PSP-2003):
 boot, menus, character select and the first fight frames match, pads, rand

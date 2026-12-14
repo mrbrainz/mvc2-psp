@@ -249,7 +249,8 @@ window.BACKLOG = {
    ],
    "title": "Fuzz seeds 17 and 40 split from the reference with identical game memory",
    "description": "Seed 40 (PPSSPP, after P122): EE BSS identical to the reference through frame 2399 (GS packet words aside); at frame 2400 a character's sub-state p[0x20D] selects func_002A5D10 (jtbl_00458680) on the PSP only, which spawns func_0015D010's 15 particles (60 libc rand calls), while the reference advances the game RNG instead. Same with every PSP-side replacement set to the game's body. The deciding input is outside EE BSS: heap, sound status (PSP mixes on a real-time thread, the reference 1/60 s per frame) or pad data. Seed 17 splits at frame 3889, probably the same; seed 240 has one word 1 ulp off at frame 4755 (0x004F2D18).",
-   "done_when": "The input that differs is named and made to match; P42 seeds 1, 17, 40, 240 match the reference frame for frame."
+   "done_when": "The input that differs is named and made to match; P42 seeds 1, 17, 40, 240 match the reference frame for frame.",
+   "note": "2026-12-14: PPSSPP 2.0 (new thread, interrupt and sceAudio timing) gives the same splits as 1.20.4: seed 40 at frame 2400 (140 words), seed 17 at 3889 (139 words), and 0 words differ between the two emulators' dumps. Emulator timing is ruled out; the input is in our code."
   },
   {
    "id": "P76",
