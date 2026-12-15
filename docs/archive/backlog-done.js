@@ -1746,6 +1746,21 @@ window.BACKLOG_ARCHIVE = [
   "note": "P132's depth spread pushed the text behind its badge; single-plane meshes are no longer spread, and a quad lying in the previous quad goes 2 steps nearer. PSP-2003 shots readable at the first and second positions; the third was not shown. Attract logo unchanged."
  },
  {
+  "id": "P147",
+  "order": 51,
+  "phase": "P4",
+  "size": "XS",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/psp/host/psp_savetext.c"
+  ],
+  "title": "Autosave message names a PS2 memory card",
+  "description": "Play test: leaving a mode for the mode select shows an autosave warning about the memory card (PS2) in MEMORY CARD slot 1.",
+  "done_when": "The autosave screen describes what the PSP does, and the autosave still works.",
+  "note": "func_004216F0 is wrapped to draw \"WARNING: Autosaving to the Memory Stick. Do not remove it or switch off the PSP.\" in the game's own font. Checked in PPSSPP (pause, MODE MENU, YES), autosave result 0; not run on hardware."
+ },
+ {
   "id": "P97",
   "order": 52,
   "phase": "P4",

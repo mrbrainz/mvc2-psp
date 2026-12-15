@@ -1409,7 +1409,9 @@ entry, `ms0:/PSP/SAVEDATA/MVC2PSP000000/DATA.BIN`, holding the game's
 skips the PS2 card screen; main menu SAVE / LOAD open the system Save / Load
 list dialogs (drawn from `r_gu_present`, icon from `tools/make_icon0.py`);
 the game's autosaves (`func_0038B2E0`) store it without a dialog. The
-autosave screens still check the PS2 card through `mc.c`. Scripted arcade
+autosave screens still check the PS2 card through `mc.c`. Their warning
+(front-end message 13) names the Memory Stick instead of a PS2 card (P147,
+`psp_savetext.c`, byte code described there; checked in PPSSPP only). Scripted arcade
 runs use `port/psp/scripts/arcade_psp.txt`, which presses through the
 arcade-end autosave prompt. `VERBOSE=1` logs libmc requests.
 
