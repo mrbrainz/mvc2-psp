@@ -9,12 +9,21 @@
  * dropped, logic frames are not.  plat_set_logic_hz() is accepted for the
  * contract but the display rate is the step rate.
  *
+ * P137: an undrawn step costs nearly as much as a drawn one (the game still
+ * runs its render pass), so after one overrun two steps never fit in a
+ * vblank and the display stayed at 30 fps even when one step fits.  When a
+ * frame is one vblank late and a one-step frame (last drawn step + render,
+ * averaged) fits the budget, that step is dropped instead (counted in
+ * "slowed"), at most MVC2_PACE_DROP a second (default 6, 0 = off; the
+ * arcade slows down too).  MVC2_PACE_BUDGET_US (default 15000) is testing.
+ *
  * Every SDK call here takes <= 4 int/pointer args (port/docs/PSP.md).
  * Lifecycle: the HOME-menu exit and the power callbacks run on an EABI thread
  * (port/psp/host/psp_entry.c) and only set flags read here. */
 #include <pspctrl.h>
 #include <pspdisplay.h>
 #include <psprtc.h>
+#include <stdlib.h>
 #include <string.h>
 #include "platform.h"
 
@@ -31,7 +40,11 @@ static struct {
     int sec_steps, sec_renders, sec_dropped;
     unsigned long long upd_us, ren_us;
     int upd_n, ren_n;
-} P = {.max_steps = 8, .frame_skip = 1};
+    /* P137 */
+    int pace_drop, pace_budget, pace_credit;
+    unsigned pace_sec;
+    unsigned one_us;   /* one-step frame cost, averaged (x8) */
+} P = {.max_steps = 8, .frame_skip = 1, .pace_drop = -1};
 
 static PadRaw no_pad[PLAT_MAX_PADS];
 
@@ -142,6 +155,21 @@ void plat_frame(PlatApp *app)
     due = P.fixed_step ? 1 : (int)(vc - P.vcount);
     if (due < 1)
         due = 1;
+    if (P.pace_drop < 0) {
+        const char *e = getenv("MVC2_PACE_DROP");
+        P.pace_drop = e ? atoi(e) : 6;
+        e = getenv("MVC2_PACE_BUDGET_US");
+        P.pace_budget = e ? atoi(e) : 15000;
+    }
+    if (vc - P.pace_sec >= 60) {   /* a second's drop allowance */
+        P.pace_sec = vc;
+        P.pace_credit = P.pace_drop;
+    }
+    if (due == 2 && P.frame_skip && P.pace_credit > 0 && P.one_us && P.one_us / 8 < (unsigned)P.pace_budget) {
+        due = 1;
+        P.pace_credit--;
+        P.st.slowed++;
+    }
     if (due > P.max_steps) {
         P.st.slowed += due - P.max_steps;
         due = P.max_steps;
@@ -151,12 +179,14 @@ void plat_frame(PlatApp *app)
         plat_poll_input();
         due = 0;
     }
+    unsigned long long step_us = 0;
     for (i = 0; i < due; i++) {
         P.last_step = i == due - 1 || !P.frame_skip;
         plat_poll_input();
         t = now_us();
         app->update(app->user);
-        P.upd_us += now_us() - t;
+        step_us = now_us() - t;
+        P.upd_us += step_us;
         P.upd_n++;
         P.sec_steps++;
         if (!P.last_step)
@@ -167,8 +197,13 @@ void plat_frame(PlatApp *app)
         t = now_us();
         if (app->render)
             app->render(app->user);
-        P.ren_us += now_us() - t;
+        t = now_us() - t;
+        P.ren_us += t;
         P.ren_n++;
+        if (due) {   /* last step (drawn) + render: what a one-step frame costs */
+            unsigned one = (unsigned)(step_us + t);
+            P.one_us = P.one_us ? P.one_us - P.one_us / 8 + one : one * 8;
+        }
         P.sec_renders++;
     }
     stats_tick(vc);

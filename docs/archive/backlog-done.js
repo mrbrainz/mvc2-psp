@@ -1584,6 +1584,22 @@ window.BACKLOG_ARCHIVE = [
   "note": "PSP.md 'Per-scene profile (P134)': select and win screens run at 60 fps, and hypers are lighter than plain fight frames. Fights run 12.4-14.8 ms of render pass by stage, but their display is locked at 20-30 fps by pacing (P137); every fight start has a ~1 s game-update stall (P138); heavy stages and teams are in P139-P141. One player team, four stages, one run each; PROFILE_BLOCK=N added to psp_prof.c."
  },
  {
+  "id": "P137",
+  "order": 45,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md",
+   "port/platform/platform_psp.c"
+  ],
+  "title": "Hardware speed: fights stay at 30 fps after one overrun",
+  "description": "P134: after a frame overruns a vblank, platform_psp.c runs two steps a frame. An undrawn step costs nearly as much as a drawn one, so the loop never gets back to one step a frame: fights show 30 fps (20 at ~14.5 ms a step) even in stretches averaging 9.4 ms a step. The arcade slows down rather than skipping frames. Find a pacing rule that returns to one step a frame when a single step fits, for example by absorbing an overrun of one vblank as slowdown, and measure what it costs in logic rate.",
+  "done_when": "On a PSP-2003, the P134 run-B fights show a higher display rate than P134's figures, with the logic rate and 'slowed' count recorded before and after in PSP.md.",
+  "note": "platform_psp.c drops a step that is one vblank late when a one-step frame averages under 15 ms (at most 6 a second, MVC2_PACE_DROP=0 off). PSP-2003 A/B: the ruins fight went from 39.0 to 52.1 fps at 58.74 logic steps a second; the other stages are unchanged (a step does not fit, P140), and 0.7% more steps were dropped over the script."
+ },
+ {
   "id": "P77",
   "order": 46,
   "phase": "P6",

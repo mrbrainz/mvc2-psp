@@ -1156,6 +1156,29 @@ profiler's timer reads. Run B averages drawn and undrawn steps.
   (arcade opponents are random). Hypers were verified only from the shots
   (super flash, meter spent), and only Ruby Heart's.
 
+Pacing after an overrun (P137, 2026-12-15, PSP-2003, `p134.txt` as run B,
+one build, A/B against `MVC2_PACE_DROP=0`, one run each):
+- **Rule (`platform_psp.c`):** when a frame is one vblank late and the
+  averaged cost of a one-step frame (last drawn step + render) is under
+  15 ms (`MVC2_PACE_BUDGET_US`), the late step is dropped and counted in
+  `slowed`, as the arcade slows down. At most 6 a second (`MVC2_PACE_DROP`,
+  0 = off). It is off with `NO_FRAME_SKIP`, so profile runs are unchanged.
+- **Result (fight means, display fps / logic steps a second):**
+
+| Fight | Off | On |
+|---|---|---|
+| Desert | 23.7 / 59.94 | 23.8 / 59.74 |
+| Carnival | 28.4 / 59.94 | 27.9 / 59.56 |
+| Ruins | 39.0 / 59.94 | 52.1 / 58.74 |
+| Clock tower | 26.2 / 59.94 | 26.2 / 59.74 |
+
+  Off matches P134's run B. Over the whole script, 135 more steps were
+  dropped out of 20,087 (0.7%).
+- **Limits:** only stages where one step fits in a vblank gain. The other
+  three still need their step cut (P140). Their 8-13 drops a fight are steps
+  where the average fit but the frame did not; they cost 0.2-0.6% of logic
+  rate and gain no display rate.
+
 ## Real hardware (P82)
 
 Verified on a PSP-2003 with ARK-4. PPSSPP accepts all of these; hardware does not:

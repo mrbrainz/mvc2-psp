@@ -73,6 +73,7 @@ window.BACKLOG = {
   "P132",
   "P133",
   "P134",
+  "P137",
   "P14",
   "P21",
   "P22",
@@ -344,21 +345,6 @@ window.BACKLOG = {
    "title": "Check the XMB music encoder on Windows and Linux",
    "description": "mvc2-snd0 and the workflow's snd0 jobs have only run as a local macOS build. Run psp-release by hand (workflow_dispatch) after pushing, then check the packages.",
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
-  },
-  {
-   "id": "P137",
-   "order": 45,
-   "phase": "P4",
-   "size": "S",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/docs/PSP.md",
-    "port/platform/platform_psp.c"
-   ],
-   "title": "Hardware speed: fights stay at 30 fps after one overrun",
-   "description": "P134: after a frame overruns a vblank, platform_psp.c runs two steps a frame. An undrawn step costs nearly as much as a drawn one, so the loop never gets back to one step a frame: fights show 30 fps (20 at ~14.5 ms a step) even in stretches averaging 9.4 ms a step. The arcade slows down rather than skipping frames. Find a pacing rule that returns to one step a frame when a single step fits, for example by absorbing an overrun of one vblank as slowdown, and measure what it costs in logic rate.",
-   "done_when": "On a PSP-2003, the P134 run-B fights show a higher display rate than P134's figures, with the logic rate and 'slowed' count recorded before and after in PSP.md."
   },
   {
    "id": "P138",
