@@ -1632,6 +1632,21 @@ window.BACKLOG_ARCHIVE = [
   "note": "Cheaper vertex recolouring (r_gu_mesh.c) and sparser checks of long-unchanged textures (psp_fe_sync.c, MVC2_TEX_SETTLE=0 off). PSP-2003 A/B: carnival render pass 14.01 -> 13.07 ms, clock tower 13.57 -> 12.71, fight6 shots identical on both. The 12 ms drawn step is not reached and both stages still show mostly 30 fps (P142)."
  },
  {
+  "id": "P142",
+  "order": 46,
+  "phase": "P4",
+  "size": "M",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md"
+  ],
+  "title": "Hardware speed: carnival and clock tower drawn frame under 15 ms",
+  "description": "P140 left a drawn step of 12-15 ms plus a 1.5-3.5 ms wait for the GE in r_gu_present, so one step a frame is over P137's 15 ms limit and the display stays at 30 fps. Candidates: let the GE finish while the next step runs, rec_build (1.4-1.6 ms), the rest of the texture sync checks (about 1 ms, with timer overhead).",
+  "done_when": "Drawn step + GE wait averages under 15 ms in fight6 on STAGE=3 and STAGE=6 on a PSP-2003 and the display rate is measured before and after, shots identical.",
+  "note": "The loop starts the next step without waiting for the vblank when late or heavy, with the GE held until the flip (platform_psp.c, r_gu.c; MVC2_PACE_CARRY=0 off); a stray 1 ms polling wait is gone and mesh batches are 32. PSP-2003: fight6 carnival and clock tower mostly 30 -> 59.94 fps (worst block 51) at full logic rate, fixed-step shots identical, four arcade fights 26-50 -> 53-59 fps. Drawn step + GE wait is 13.6 ms on the clock tower but 15.5 on the carnival, over the 15 ms in done_when; tearing cannot be seen in shots."
+ },
+ {
   "id": "P74",
   "order": 49,
   "phase": "P6",

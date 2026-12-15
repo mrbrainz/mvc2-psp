@@ -1212,6 +1212,39 @@ Carnival and clock tower mesh cost (P140, 2026-12-15, PSP-2003, `fight6`,
 - **Not kept:** `MVC2_PACE_BUDGET_US=16000`. The clock tower then shows 37-59
   fps, but the game runs at 54-59 steps a second; the carnival does not change.
 
+Frame carry-over (P142, 2026-12-15, PSP-2003, PSPLink, one run each):
+- **The problem:** a carnival frame averages 15.5 ms and fits a vblank, but
+  single frames do not. One late frame waited for the next vblank, then owed
+  two steps, and the display locked at 30 fps.
+- **Loop (`platform_psp.c` `plat_wait`):** a late frame's successor starts at
+  once. While a one-step frame averages over 13 ms (`MVC2_PACE_CARRY` us,
+  0 = off) the next step starts up to one vblank early, so short frames pay
+  for long ones. Lighter scenes wait for the vblank as before, so their pad
+  input is not read earlier. Off with `FIXED_STEP` and `NO_FRAME_SKIP`.
+- **GE hold (`r_gu.c`):** the buffer an early frame draws to is still on
+  screen, so the list's stall address stays at its start until the vblank
+  after the last swap; `list_close` waits for it if the list is done first.
+- **GE wait:** `me_diag` (P104) polled the GE with 1 ms sleeps in the main
+  CPU's build too; now only with the ME. `REC_MAX` 128 -> 32 starts the GE
+  sooner. Drawn step + GE wait, carry-over off: clock tower 15.4 -> 13.6 ms,
+  carnival 16.1 -> 15.5.
+- **Result, `fight6`, display fps per 300-frame block (logic 59.94):** clock
+  tower 30/30/59/30/30 -> 60/60/60/59/60; carnival 30/30/59/30/23 ->
+  59/60/60/60/51. Shots f1-f6 (`FIXED_STEP=1`) byte-identical on both.
+- **Result, four arcade fights (script of P134), mean display fps, P140
+  build -> this:**
+
+| Desert | Carnival | Ruins | Clock tower | Character select |
+|---|---|---|---|---|
+| 25.8 -> 53.3 | 28.6 -> 54.5 | 50.2 -> 59.0 | 26.8 -> 57.1 | 49.0 -> 54.4 |
+
+  Logic 59.94 steps/s in all four fights; dropped steps over the script 477 ->
+  325; no audio underruns. The desert's slowest block shows 32 fps.
+- **Left on the carnival:** three 512x512 8-bit textures (768 KB) against
+  432 KB of free VRAM, so two are read from RAM while the CPU runs.
+- **Not covered:** tearing (shots read the buffer, not the screen), pad
+  latency, the other stages, sleep/resume and the save dialog with this loop.
+
 ## Real hardware (P82)
 
 Verified on a PSP-2003 with ARK-4. PPSSPP accepts all of these; hardware does not:

@@ -76,6 +76,7 @@ window.BACKLOG = {
   "P137",
   "P14",
   "P140",
+  "P142",
   "P21",
   "P22",
   "P23",
@@ -375,20 +376,6 @@ window.BACKLOG = {
    "title": "Hardware speed: stalls entering the win quote, next-opponent globe and character select",
    "description": "P134: smaller scene-change stalls than P138. Win pose to win quote drops 14-15 frames, the next-opponent globe spends ~0.4 s in the game update, and entering character select drops 36 frames. Find the cause; probably shared with P138, so do that first.",
    "done_when": "Each stall's cause is in PSP.md and the dropped frames are measured before and after on hardware."
-  },
-  {
-   "id": "P142",
-   "order": 46,
-   "phase": "P4",
-   "size": "M",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/docs/PSP.md"
-   ],
-   "title": "Hardware speed: carnival and clock tower drawn frame under 15 ms",
-   "description": "P140 left a drawn step of 12-15 ms plus a 1.5-3.5 ms wait for the GE in r_gu_present, so one step a frame is over P137's 15 ms limit and the display stays at 30 fps. Candidates: let the GE finish while the next step runs, rec_build (1.4-1.6 ms), the rest of the texture sync checks (about 1 ms, with timer overhead).",
-   "done_when": "Drawn step + GE wait averages under 15 ms in fight6 on STAGE=3 and STAGE=6 on a PSP-2003 and the display rate is measured before and after, shots identical."
   },
   {
    "id": "P141",

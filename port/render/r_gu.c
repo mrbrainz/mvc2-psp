@@ -127,6 +127,13 @@ int r_gu_stretch(void) { return present_stretch; }
 static void rec_build(void);   /* P103 */
 static void me_wait_all(void), me_prof(void), me_diag(void), me_init(void), me_release(void);   /* P104 */
 static int me_pend_n;
+/* P142: the loop may start a frame before the last swap has flipped
+ * (platform_psp.c).  The buffer it draws to is still on screen then, so the
+ * GE is held at the list's start until that vblank; the CPU goes on writing. */
+static int flip_hold;
+static unsigned flip_vc;
+unsigned long long r_gu_hold_us;   /* time list_close waited for the flip, total */
+static void flip_release(void);
 static void apply_scissor(void)
 {
     rec_build();
@@ -194,6 +201,7 @@ static void list_close(void)
         }
     }
     sceGuFinish();
+    flip_release();   /* P142 */
     me_diag();   /* P104 */
     sceGuSync(0, 0);
     if (t) { psp_prof_add(20, "  GE list run (sceGuSync)", psp_prof_now() - t); psp_prof_add(21, "  GE lists per frame (count, not ms)", 1000); }
@@ -293,6 +301,7 @@ void r_gu_present(void)
     }
     if (R.drawn_since_swap) {
         sceGuSwapBuffers();
+        flip_vc = sceDisplayGetVcount(); flip_hold = 1;   /* P142 */
         R.drawn_since_swap = 0;
     }
 }
@@ -1562,7 +1571,7 @@ typedef struct RecItem {
     int blend_ok, bl_op, bl_src, bl_dst, ztest, zwrite;
     unsigned bl_srcfix, bl_dstfix;
 } RecItem;
-#define REC_MAX 128
+#define REC_MAX 32   /* P142: was 128; smaller runs start the GE sooner, less is left to wait for at the end */
 static RecItem rec[REC_MAX];
 static int rec_n, rec_mode = -1, rec_busy;
 static unsigned rec_bad, rec_items;
@@ -1612,17 +1621,32 @@ static void me_poll(void)
 int __wrap_sceGeListUpdateStallAddr(int qid, void *stall)
 {
     me_stall = stall;
+    if (flip_hold) {   /* P142 */
+        if (sceDisplayGetVcount() == flip_vc) return 0;
+        flip_hold = 0;
+    }
     if (me_pend_n) {
         me_poll();
         if (me_pend_n) { stall = me_pend[0].pos; me_held++; }
     }
     return __real_sceGeListUpdateStallAddr(qid, stall);
 }
+/* P142: the whole list is written: wait for the flip if it is still due */
+static void flip_release(void)
+{
+    unsigned long long t;
+    if (!flip_hold) return;
+    t = psp_prof_now();
+    while (sceDisplayGetVcount() == flip_vc) sceDisplayWaitVblankStart();
+    r_gu_hold_us += psp_prof_now() - t;
+    flip_hold = 0;
+    __real_sceGeListUpdateStallAddr(ge_list_executed[0], me_stall);
+}
 /* jobs the ME finished: let the GE run on to the next pending CALL */
 static void me_release(void)
 {
     int n0 = me_pend_n;
-    if (!n0) return;
+    if (!n0 || flip_hold) return;
     me_poll();
     if (me_pend_n != n0) __real_sceGeListUpdateStallAddr(ge_list_executed[0], me_pend_n ? me_pend[0].pos : me_stall);
 }
@@ -1895,7 +1919,7 @@ static void rec_build_me(void)
 /* P104 diagnosis: a list that does not end in 2 s is logged */
 static void me_diag(void)
 {
-    if (me_on) {
+    if ((me_on & 3) == 1) {   /* P142: not for the main CPU's build: the 1 ms naps made every GE wait longer */
         int st = 0, k;
         for (k = 0; k < 2000 && (st = sceGeListSync(ge_list_executed[0], 1)) != PSP_GE_LIST_DONE; k++) sceKernelDelayThread(1000);
         if (st != PSP_GE_LIST_DONE) {

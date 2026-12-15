@@ -17,6 +17,13 @@
  * "slowed"), at most MVC2_PACE_DROP a second (default 6, 0 = off; the
  * arcade slows down too).  MVC2_PACE_BUDGET_US (default 15000) is testing.
  *
+ * P142: a late frame does not wait for the vblank before the next one starts,
+ * and while a one-step frame costs over MVC2_PACE_CARRY us (default 13000,
+ * 0 = off: always wait) the next step starts up to one vblank early, so a
+ * short frame's spare time pays for a long one.  The renderer holds the GE
+ * until the last swap has flipped (r_gu.c).  Lighter scenes wait for the
+ * vblank as before: starting early there would only age the pad input.
+ *
  * Every SDK call here takes <= 4 int/pointer args (port/docs/PSP.md).
  * Lifecycle: the HOME-menu exit and the power callbacks run on an EABI thread
  * (port/psp/host/psp_entry.c) and only set flags read here. */
@@ -30,6 +37,7 @@
 /* port/psp/host/psp_entry.c (EABI, no args) */
 int psp_exit_requested(void);
 int psp_suspended(void);
+extern unsigned long long r_gu_hold_us;   /* r_gu.c: time spent waiting for a flip */
 
 static struct {
     int quit, hold, fixed_step, max_steps, frame_skip, force_render, last_step, paused;
@@ -44,7 +52,8 @@ static struct {
     int pace_drop, pace_budget, pace_credit;
     unsigned pace_sec;
     unsigned one_us;   /* one-step frame cost, averaged (x8) */
-} P = {.max_steps = 8, .frame_skip = 1, .pace_drop = -1};
+    int carry;         /* P142: -1 unread, 0 off, else us */
+} P = {.max_steps = 8, .frame_skip = 1, .pace_drop = -1, .carry = -1};
 
 static PadRaw no_pad[PLAT_MAX_PADS];
 
@@ -152,7 +161,7 @@ void plat_frame(PlatApp *app)
     }
     if (paused)
         return;
-    due = P.fixed_step ? 1 : (int)(vc - P.vcount);
+    due = P.fixed_step ? 1 : (int)(vc - P.vcount);   /* 0: started early (plat_wait) */
     if (due < 1)
         due = 1;
     if (P.pace_drop < 0) {
@@ -174,15 +183,16 @@ void plat_frame(PlatApp *app)
         P.st.slowed += due - P.max_steps;
         due = P.max_steps;
     }
-    P.vcount = vc;
+    P.vcount = !P.fixed_step && vc == P.vcount ? vc + 1 : vc;   /* P142: started early, it belongs to the next vblank */
     if (P.hold) {
         plat_poll_input();
         due = 0;
     }
-    unsigned long long step_us = 0;
+    unsigned long long step_us = 0, held = r_gu_hold_us;
     for (i = 0; i < due; i++) {
         P.last_step = i == due - 1 || !P.frame_skip;
         plat_poll_input();
+        held = r_gu_hold_us;
         t = now_us();
         app->update(app->user);
         step_us = now_us() - t;
@@ -201,12 +211,29 @@ void plat_frame(PlatApp *app)
         P.ren_us += t;
         P.ren_n++;
         if (due) {   /* last step (drawn) + render: what a one-step frame costs */
-            unsigned one = (unsigned)(step_us + t);
+            unsigned one = (unsigned)(step_us + t - (r_gu_hold_us - held));
             P.one_us = P.one_us ? P.one_us - P.one_us / 8 + one : one * 8;
         }
         P.sec_renders++;
     }
     stats_tick(vc);
+}
+
+/* P142: until the next frame may start */
+static void plat_wait(void)
+{
+    int from;
+    if (P.carry < 0) {
+        const char *e = getenv("MVC2_PACE_CARRY");
+        P.carry = e ? atoi(e) : 13000;
+    }
+    if (!P.carry || P.fixed_step || !P.frame_skip || P.hold || P.paused) {
+        sceDisplayWaitVblankStart();
+        return;
+    }
+    from = P.one_us / 8 > (unsigned)P.carry ? 0 : 1;
+    while ((int)(sceDisplayGetVcount() - P.vcount) < from)
+        sceDisplayWaitVblankStart();
 }
 
 void plat_run(PlatApp *app)
@@ -215,6 +242,6 @@ void plat_run(PlatApp *app)
     P.sec_vcount = P.vcount;
     while (!plat_quit_requested()) {
         plat_frame(app);
-        sceDisplayWaitVblankStart();
+        plat_wait();
     }
 }
