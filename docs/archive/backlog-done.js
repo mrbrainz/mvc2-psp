@@ -1443,6 +1443,21 @@ window.BACKLOG_ARCHIVE = [
   "note": "Both checked in PPSSPP; on hardware a fresh run wrote those defaults and left no log (2026-11-27). env.txt or mvc2exc.prx in the game folder also turns the log on, for test set-ups."
  },
  {
+  "id": "P135",
+  "order": 41,
+  "phase": "P2",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/render/r_gu.c"
+  ],
+  "title": "Widescreen: check if a native 16:9 view is possible",
+  "description": "Feature request: native widescreen (480x272) rather than stretching 640x448. Find out PSP-side, without touching src/: whether stage backgrounds have art past the 4:3 edges, how the camera and off-screen culling limit what is drawn, and where the HUD is anchored. It shows more than the arcade, so it can only be an opt-in setting, never the default.",
+  "done_when": "PSP.md records what a 16:9 view would show per stage and what it needs, with a go/no-go and, on go, the implementation ticket.",
+  "note": "Go, as an opt-in (PSP.md, Native 16:9 view). 12 of 17 stages fill the wide view; 0, 1, 10 and 13 have gaps and 4 a sliver. HUD and select-screen pieces are separate draws; fades stop at 4:3. PPSSPP only; speed on hardware not measured."
+ },
+ {
   "id": "P73",
   "order": 42,
   "phase": "P6",

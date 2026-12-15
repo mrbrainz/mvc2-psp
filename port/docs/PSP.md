@@ -1459,3 +1459,42 @@ fps, fight update 5.9-10.9 ms.
   logo and 360 Super frames are unchanged by the second step.
 - **Speed:** `fight6`, PSP-2003, with and without the quad check: the same
   within 1 fps per block (50-60 fps).
+
+## Native 16:9 view (P135, 2026-12-15): go, as an opt-in
+
+Trial: the FIT mapping (scale 272/448) with the side scissor removed in
+`apply_scissor`. That shows about 75 more game units on each side. PPSSPP,
+training mode, all 17 stages at centre, both walls and super-jump height;
+not run on hardware, so its cost in fps is unknown.
+
+| Stage | Past the 4:3 edges |
+|---|---|
+| 0 | gaps: up to 17 px (of 480) at the right, 10 px at the left, also at centre |
+| 1, 10 | gap at the right wall, up to 25 px; up to 12 px at the left in a super jump |
+| 13 | gap at the right, 14 px at centre, up to 39 px at the wall |
+| 4 | a 4 px sliver at the right in a super jump |
+| 2, 3, 5-9, 11, 12, 14-16 | filled in every position looked at |
+
+- **Play field:** unchanged. Fighters stay clamped to camera x +-320 less 35.
+- **Culling:** actors are drawn to 106 units past each side plus their width,
+  so the extra 75 fit. Assists enter from about 31 units outside the wide
+  edge; a wide body may pop in (not checked).
+- **Fades and fills** span exactly 0..640 and stop at the old edges (seen in
+  the attract sequence). 2D draws of the full width need widening. Super
+  backgrounds and the white flash already fill the screen.
+- **Ruby's ship Super** is cut off at the old right edge. Other Supers were
+  not looked at, beyond those in one carnival fight.
+- **Fight HUD:** stays at the 4:3 positions. Each life bar (frame, back and
+  fill), portrait, name plate, the timer and the level discs are separate
+  mesh draws, mirrored about the centre, so portraits and names can move out
+  and bars can be stretched. The power gauge frames look like one mesh for
+  both sides (tex 7e00ba, 210 indices): not confirmed.
+- **Character select:** the three team panels, the name strip and the globe
+  are separate draws. Only the 1P side was logged.
+- **Title and mode select:** the backgrounds end short of the wide edges and
+  need widening or side bars.
+
+**Needs (P136):** the wide scissor and `fl_set_scissor` clamp, full-width
+fades, HUD and select-screen pieces moved by draw, something for the gaps on
+stages 0, 1, 4, 10 and 13, and a setting that is off by default, since it
+shows more than the arcade. All of it can live in `r_gu*.c` and `port/psp/`.

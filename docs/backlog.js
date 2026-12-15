@@ -73,6 +73,7 @@ window.BACKLOG = {
   "P132",
   "P133",
   "P134",
+  "P135",
   "P137",
   "P14",
   "P140",
@@ -397,34 +398,35 @@ window.BACKLOG = {
    "done_when": "PSP.md has the game update by character or effect for at least three teams, and a fix ticket or a reason none is worth doing."
   },
   {
-   "id": "P135",
-   "order": 41,
-   "phase": "P2",
-   "size": "S",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/render/r_gu.c"
-   ],
-   "title": "Widescreen: check if a native 16:9 view is possible",
-   "description": "Feature request: native widescreen (480x272) rather than stretching 640x448. Find out PSP-side, without touching src/: whether stage backgrounds have art past the 4:3 edges, how the camera and off-screen culling limit what is drawn, and where the HUD is anchored. It shows more than the arcade, so it can only be an opt-in setting, never the default.",
-   "done_when": "PSP.md records what a 16:9 view would show per stage and what it needs, with a go/no-go and, on go, the implementation ticket."
-  },
-  {
    "id": "P136",
    "order": 42,
    "phase": "P2",
    "size": "L",
-   "status": "Backlog",
+   "status": "Ready",
    "depends": [
     "P135"
    ],
    "read": [
+    "port/docs/PSP.md#native-169-view-p135-2026-12-15-go-as-an-opt-in",
     "port/render/r_gu.c"
    ],
    "title": "Widescreen: native 16:9 view as an opt-in setting",
-   "description": "Implement the approach P135 settles on: a wider projection and canvas, culling widened to match, HUD kept at the screen edges, and a setting beside FIT/STRETCH (off by default).",
+   "description": "Implement the approach P135 settles on: a wider projection and canvas, culling widened to match, HUD kept at the screen edges, and a setting beside FIT/STRETCH (off by default). Asked for by the user: fades and flashes cover the full width, not just the 4:3 middle; health and power bars lengthened to reach both screen edges; on character select, the left and right panels (the chosen character options) moved outwards away from the globe, with nothing left hanging.",
    "done_when": "With the setting on, attract, select, fights and win screens fill 480x272 without stretched art, holes in the stage or clipped sprites, on hardware; with it off, frames are unchanged."
+  },
+  {
+   "id": "P148",
+   "order": 59,
+   "phase": "P2",
+   "size": "S",
+   "status": "Backlog",
+   "depends": [],
+   "read": [
+    "port/render/r_gu_char.c"
+   ],
+   "title": "Thin line across Ruby's sprite as she walks",
+   "description": "The user saw Ruby's sprite break apart while walking. Found once: a thin line of background between two sprite pieces (across the trousers) in captures of the PPSSPP window at 2x resolution, real speed, FIT, widescreen off. Not seen in 480x272 frames from PPSSPP or the PSP-2003 (12 PSP frames viewed). Logged piece edges meet exactly, so the cause is unknown: PPSSPP at 2x, or our drawing. The user could not see it again later.",
+   "done_when": "The cause is known, and the line is fixed or shown to be PPSSPP-only (compare 1x and 2x)."
   }
  ]
 };
