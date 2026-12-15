@@ -1385,10 +1385,17 @@ pad; the game's own BUTTON CONFIG then assigns attacks (defaults below).
 | D-pad / analog stick | D-pad / left stick | move |
 | Square / Triangle | Square / Triangle | LP / HP |
 | Cross / Circle | Cross / Circle | LK / HK |
-| L / R | L1 / R1 | A1 / A2 |
+| L / R | L1 / R1 | A1 / A2 (PARTNER-A / PARTNER-B) |
 | Start / Select | Start / Select | |
 
 PS2 L2/R2/L3/R3 have no PSP button. Player 2 is not connected.
+
+Button config (P64, P145, `psp_btncfg.c`): both copies of the screen, Options
+and pause menu, are one centred player 1 column without L2, R2 and VIBRATE.
+The PS2 defaults have PARTNER-B on L2 and L.P+H.P on R1; here the two trade
+places, and a loaded save that still has that pair gets it swapped too.
+Checked: PPSSPP (both screens, L / R call partners 1 / 2); PSP-2003 (pause
+menu). Not checked: the swap on a real old save.
 `SCRIPT=path` in `env.txt` (testing) runs upstream's state-driven input scripts
 (`port/tools/scripts/`, `psp_script.c`); with `MVC2_CPU_HP=1` and
 `MVC2_P1_HP=100`, `arcade_ending_rank.txt` (PSP: `port/psp/scripts/arcade_psp.txt`) plays a whole arcade run to the
@@ -1426,3 +1433,27 @@ fps, fight update 5.9-10.9 ms.
 
 `DRAWLOG` adds `mesh draws/triangles microseconds`; `MESH_DUMP=N` in
 `env.txt` logs every mesh draw of frame N.
+
+## Play-test fixes (P143, P144, P146; 2026-12-15)
+
+- **Lines through sprites (P143):** at the stretched 0.75 scale a tile edge
+  can land on a pixel centre, and the GE then samples the texel outside the
+  tile, which was transparent. Atlas tiles now carry a 1 px border of their
+  own edge pixels (`tile_border`, r_gu_char.c). PPSSPP, 360 fixed-step
+  carnival frames with Supers: 318 had such pixels (up to 106 in one
+  column). 12 Super shots on the PSP-2003 look clean.
+- **Disc file after sleep (P144):** a descriptor on the memory stick does not
+  survive a sleep, and a failed read returned no data. `psp_disc_io.c` now
+  opens the file again and retries for up to 10 s. `DISC_DROP=N` in `env.txt`
+  (testing) closes the descriptor at frame N; the run goes on, in PPSSPP and
+  on the PSP-2003. Sleep and
+  wake works from the memory stick (user test, 2026-12-15); the original
+  freeze was never traced, so the cause is inferred.
+- **RECOMMENDED badge (P146):** its text is a quad in the badge's own plane.
+  P132's depth spread moved it behind the badge; a mesh in a single plane is
+  no longer spread. On hardware 16-bit rounding still hid parts of it, so a
+  tilted quad drawn inside the previous one, in the same plane, goes 2+ depth
+  steps nearer (`coplanar_steps`, r_gu.c). 200 attract frames with the CAPCOM
+  logo and 360 Super frames are unchanged by the second step.
+- **Speed:** `fight6`, PSP-2003, with and without the quad check: the same
+  within 1 fps per block (50-60 fps).

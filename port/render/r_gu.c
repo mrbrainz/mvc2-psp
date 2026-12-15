@@ -544,9 +544,8 @@ float r_gu_depth(float z) { return depth_of(z); }
 /* finish everything queued so far (before reusing texture memory) */
 void r_gu_sync(void)
 {
-    int was = R.list_open;
-    r_flush();
-    if (was) { list_close(); list_open(); }
+    r_flush();   /* may open the list */
+    if (R.list_open) { list_close(); list_open(); }
 }
 
 static GuVtx *verts(int n)
@@ -1427,6 +1426,77 @@ static void ge_mesh_emit(const GuTexScaleArgs *ts, const float *proj, const void
  * (ou, ov) in texture units of the handle's w x h.  ge_verts: where the GE
  * reads the same vertices (P108 VRAM copy), NULL = verts; ge_idx likewise for idx. */
 typedef struct GuVtxIdx { float u, v; uint32_t c; float x, y, z; } GuVtxIdx;   /* r_gu_mesh.c GVtx layout */
+#define FLAT_NDC (4.f / 65535.f / DEPTH_K1)   /* two GE depth steps */
+/* P146: 1 when every vertex lies in one plane: such a mesh has no layers to
+ * keep apart, and spreading its depths would move it against another mesh in
+ * the same plane (the assist select's RECOMMENDED text over its badge) */
+static int one_plane(const GuVtxIdx *vv, const uint16_t *idx, int count)
+{
+    const float *o = &vv[idx[0]].x;
+    float n[3] = { 0, 0, 0 }, nn = 0.f, ext = 0.f;
+    for (int k = 0; k + 2 < count; k += 3) {   /* the largest triangle's normal */
+        const float *a = &vv[idx[k]].x, *b = &vv[idx[k + 1]].x, *c = &vv[idx[k + 2]].x;
+        float u[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, v[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
+        float m[3] = { u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0] };
+        float mm = m[0] * m[0] + m[1] * m[1] + m[2] * m[2];
+        if (mm > nn) { nn = mm; n[0] = m[0]; n[1] = m[1]; n[2] = m[2]; }
+    }
+    if (!(nn > 0.f)) return 1;
+    for (int k = 0; k < count; k++) {
+        const float *q = &vv[idx[k]].x;
+        float d[3] = { q[0] - o[0], q[1] - o[1], q[2] - o[2] }, e = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if (e > ext) ext = e;
+    }
+    for (int k = 0; k < count; k++) {
+        const float *q = &vv[idx[k]].x;
+        float h = (q[0] - o[0]) * n[0] + (q[1] - o[1]) * n[1] + (q[2] - o[2]) * n[2];
+        if (h * h > 1e-10f * ext * nn) return 0;   /* 1e-5 of the mesh's size off the plane */
+    }
+    return 1;
+}
+
+/* P146: a tilted mesh drawn onto another, inside its outline and in exactly
+ * its plane (the RECOMMENDED text and its badge, two quads).  The GE
+ * rounds the two to 16-bit depths along different edges, a step apart here
+ * and there, so GEQUAL drops parts of the later one.  Returns how many steps
+ * nearer to draw this one: 0, or 2 more than the mesh it lies on. */
+static float coplanar_steps(const float *m, const GuVtxIdx *vv, const uint16_t *idx, int count)
+{
+    extern volatile long mvc2_host_frame;
+    static float A, B, C, steps, box[4];   /* the last such mesh: NDC z = A x + B y + C, its x and y range */
+    static long frame = -1;
+    float best = 0.f, a = 0.f, b = 0.f, c = 0.f, t[3][3], bx[4] = { 9e9f, -9e9f, 9e9f, -9e9f };
+    int same = frame == mvc2_host_frame;
+    for (int k = 0; k + 2 < count; k += 3) {
+        float det;
+        for (int j = 0; j < 3; j++) {
+            const float *q = &vv[idx[k + j]].x;
+            float w = q[0] * m[3] + q[1] * m[7] + q[2] * m[11] + m[15];
+            for (int r = 0; r < 3; r++) t[j][r] = (q[0] * m[r] + q[1] * m[4 + r] + q[2] * m[8 + r] + m[12 + r]) / w;
+            if (t[j][0] < bx[0]) bx[0] = t[j][0];
+            if (t[j][0] > bx[1]) bx[1] = t[j][0];
+            if (t[j][1] < bx[2]) bx[2] = t[j][1];
+            if (t[j][1] > bx[3]) bx[3] = t[j][1];
+            if (same && fabsf(A * t[j][0] + B * t[j][1] + C - t[j][2]) > FLAT_NDC / 8.f) same = 0;
+        }
+        for (int j = 1; j < 3; j++) for (int r = 0; r < 3; r++) t[j][r] -= t[0][r];
+        det = t[1][0] * t[2][1] - t[2][0] * t[1][1];
+        if (fabsf(det) > best) {
+            best = fabsf(det);
+            a = (t[1][2] * t[2][1] - t[2][2] * t[1][1]) / det;
+            b = (t[1][0] * t[2][2] - t[2][0] * t[1][2]) / det;
+            c = t[0][2] - a * t[0][0] - b * t[0][1];
+        }
+    }
+#define EDGE 0.002f   /* half a pixel */
+    if (same && bx[0] > box[0] - EDGE && bx[1] < box[1] + EDGE && bx[2] > box[2] - EDGE && bx[3] < box[3] + EDGE) {
+        if (steps < 8.f) steps += 2.f;
+        return steps;
+    }
+    if (best > 0.f) { A = a; B = b; C = c; memcpy(box, bx, sizeof box); steps = 0.f; frame = mvc2_host_frame; }
+    return 0.f;
+}
+
 /* depth zoom: the map of depth_of, chosen per mesh from a few sampled
  * vertices: the nearer part when any of them is nearer than the far window
  * (whose map would put such a vertex past the GE's depth range, where it is
@@ -1435,7 +1505,7 @@ static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int cou
 {
     const GuVtxIdx *vv = (const GuVtxIdx *)verts;
     int near = 0, flat = 1;
-    float lo = 9.f, hi = -9.f;
+    float lo = 9.f, hi = -9.f, steps = 0.f;
     for (int k = 0; k < 4; k++) {
         const float *q = &vv[idx[k * (count - 1) / 3]].x;
         float zc = q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14];
@@ -1453,9 +1523,10 @@ static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int cou
      * face.  Such a mesh's depths are spread up to FLAT_SPREAD times
      * about its nearest layer, which keeps its depth.  The full scan runs
      * only when the samples already look flat. */
-#define FLAT_NDC (4.f / 65535.f / DEPTH_K1)
 #define FLAT_SPREAD 16.f
-    if (flat && hi - lo < FLAT_NDC) {
+    if (count == 6 && flat && hi > lo && !near && one_plane(vv, idx, count)) {   /* a quad, flat or not */
+        steps = coplanar_steps(m, vv, idx, count);
+    } else if (flat && hi - lo < FLAT_NDC) {
         for (int k = 0; k < count && flat; k++) {
             const float *q = &vv[idx[k]].x;
             float zc = q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14];
@@ -1465,7 +1536,7 @@ static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int cou
             if (zc / wc > hi) hi = zc / wc;
             flat = hi - lo < FLAT_NDC;
         }
-        if (flat && hi > lo && !near) {   /* z/w' = hi + (z/w - hi) * k */
+        if (flat && hi > lo && !near && !one_plane(vv, idx, count)) {   /* z/w' = hi + (z/w - hi) * k */
             /* never past the far end: the fight skies sit at NDC -1 and
              * were dropped when spread; they keep k = 1 */
             float k = FLAT_SPREAD, room = hi - (-1.f + FLAT_NDC);
@@ -1476,7 +1547,7 @@ static void depth_zoom(float *m, const void *verts, const uint16_t *idx, int cou
         }
     }
     {   /* z' = a z + b w: GE NDC = a NDC + b */
-        const float a = near ? DEPTH_K2 : DEPTH_K1, b = near ? DEPTH_SPLIT - DEPTH_N0 * DEPTH_K2 : DEPTH_K1 - 1.f;
+        const float a = near ? DEPTH_K2 : DEPTH_K1, b = (near ? DEPTH_SPLIT - DEPTH_N0 * DEPTH_K2 : DEPTH_K1 - 1.f) + steps * 2.f / 65535.f;
         for (int r = 0; r < 4; r++)
             m[r * 4 + 2] = m[r * 4 + 2] * a + m[r * 4 + 3] * b;
     }

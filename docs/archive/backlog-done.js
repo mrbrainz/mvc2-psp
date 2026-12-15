@@ -1647,6 +1647,36 @@ window.BACKLOG_ARCHIVE = [
   "note": "The loop starts the next step without waiting for the vblank when late or heavy, with the GE held until the flip (platform_psp.c, r_gu.c; MVC2_PACE_CARRY=0 off); a stray 1 ms polling wait is gone and mesh batches are 32. PSP-2003: fight6 carnival and clock tower mostly 30 -> 59.94 fps (worst block 51) at full logic rate, fixed-step shots identical, four arcade fights 26-50 -> 53-59 fps. Drawn step + GE wait is 13.6 ms on the clock tower but 15.5 on the carnival, over the 15 ms in done_when; tearing cannot be seen in shots."
  },
  {
+  "id": "P143",
+  "order": 47,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/render/r_gu_char.c"
+  ],
+  "title": "Thin lines through character sprites",
+  "description": "Play test: gaps in sprites on the carnival, most visible in Supers. One-pixel vertical lines where two tiles meet, in the stretched screen mode.",
+  "done_when": "No background shows between tiles in stretched Super shots.",
+  "note": "Atlas tiles carry a border of their own edge pixels. PPSSPP: 318 of 360 stretched carnival Super frames had the lines before; before/after shots compared, PSP-2003 shots clean."
+ },
+ {
+  "id": "P144",
+  "order": 48,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/psp/host/psp_disc_io.c"
+  ],
+  "title": "Freeze some time after sleep and wake",
+  "description": "Play test: the game froze a while after a suspend and resume. Likely cause: the disc file's descriptor is dead after sleep, so the next load reads nothing. psp_disc_io.c now reopens the file and retries (DISC_DROP=N tests it); the cause is not confirmed.",
+  "done_when": "On a PSP, installed on the memory stick, the game sleeps and wakes in a fight and plays on through at least two more scene loads.",
+  "note": "psp_disc_io.c reopens the disc file after a failed read and retries for up to 10 s. Closing the file mid-run is survived in PPSSPP and on the PSP-2003; the user reports that sleep and wake works with the build on the memory stick. The cause of the original freeze was inferred, not traced."
+ },
+ {
   "id": "P74",
   "order": 49,
   "phase": "P6",
@@ -1666,6 +1696,22 @@ window.BACKLOG_ARCHIVE = [
   "note": "psp_memprofile.c: profile from the largest malloc block before the boot (<32 MB: low), logged; EE heap size from it (psp_ee_heap.c). PPSSPP PSP-2000 model: 48.5 MB, full, fight6 dump identical to before (3,057 frames); PSP-1000 hardware: 15.7 MB, low, boot still stops at the 16.5 MB EE heap (P75)."
  },
  {
+  "id": "P145",
+  "order": 49,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/psp/host/psp_btncfg.c",
+   "port/docs/PSP.md"
+  ],
+  "title": "Button config for one player and the PSP's buttons",
+  "description": "Play test: the pause menu and Options button config still show player 2's side, and list buttons the PSP lacks. One centred column, only L and R as shoulder buttons (L = character 1, R = character 2), no VIBRATE.",
+  "done_when": "Both screens show only that, every row works, and L / R call the first / second partner by default.",
+  "note": "Both screens replaced by one centred 9-row column (psp_btncfg.c); R1's default is now PARTNER-B, also for saves holding the old default pair. Checked in PPSSPP, pause menu also on the PSP-2003; the swap on a real old save is untested."
+ },
+ {
   "id": "P75",
   "order": 50,
   "phase": "P6",
@@ -1683,6 +1729,21 @@ window.BACKLOG_ARCHIVE = [
   "description": "In the low profile, size the EE heap and the game's arena/handle pool to the P54 high-water (arena 16.3 MB written of 22 MB, pool 4.6 of 6 MB) plus a measured margin, from the PSP side (no upstream change). Full profile unchanged.",
   "done_when": "Low profile: full arcade run in PPSSPP completes with the smaller heap, [hwm] shows the margin kept; full profile logic hashes unchanged.",
   "note": "Measured only: the arena's live peak is 15.1 MB of bump data plus 5.2 MB live in the handle pool (psp_ee_arena.c [hwm] line, full arcade run in PPSSPP), so the EE heap needs ~21.5 MB against 15.7 MB for everything on a PSP-1000; shrinking cannot fit it (P80). fight6 state dump unchanged."
+ },
+ {
+  "id": "P146",
+  "order": 50,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/render/r_gu.c"
+  ],
+  "title": "RECOMMENDED badge on the assist select has no text",
+  "description": "Play test: the badge over the recommended assist type is an empty pill.",
+  "done_when": "The badge reads Recommend! at all three positions on a PSP.",
+  "note": "P132's depth spread pushed the text behind its badge; single-plane meshes are no longer spread, and a quad lying in the previous quad goes 2 steps nearer. PSP-2003 shots readable at the first and second positions; the third was not shown. Attract logo unchanged."
  },
  {
   "id": "P97",

@@ -239,6 +239,12 @@ static void rt_update(void *u)
     }
     if (quit_after && mvc2_host_frame == quit_after)
         psp_test_exit();
+    {   /* P144, testing: DISC_DROP=N closes the disc file behind the reader's back at frame N, as a sleep does */
+        extern int psp_disc_drop;
+        static long at = -1;
+        if (at < 0) { const char *e = getenv("DISC_DROP"); at = e ? atol(e) : 0; }
+        if (at && mvc2_host_frame == at) psp_disc_drop = 1;
+    }
     if (drawlog && mvc2_host_frame % 600 == 0) {
         extern void r_gu_mem_log(void);
         r_gu_mem_log();

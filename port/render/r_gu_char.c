@@ -129,6 +129,34 @@ static void atlas_reset(FlCharBank *b)
     b->shelf_x = b->shelf_y = b->shelf_h = 0;
 }
 
+/* P143: one T4 pixel of a page */
+static inline uint8_t *page_px(uint8_t *pg, int x, int y)
+{
+    unsigned xb = (unsigned)x / 2;
+    if (r_gu_char_swz) return pg + (size_t)((unsigned)y >> 3) * (PAGE / 2) * 8 + (size_t)(xb >> 4) * 128 + (size_t)(y & 7) * 16 + (xb & 15);
+    return pg + (size_t)y * (PAGE / 2) + xb;
+}
+static inline void px_copy(uint8_t *pg, int dx, int dy, int sx, int sy)
+{
+    uint8_t *d = page_px(pg, dx, dy), c = *page_px(pg, sx, sy);
+    c = (sx & 1) ? c >> 4 : c & 15;
+    *d = (dx & 1) ? (uint8_t)((*d & 0x0F) | c << 4) : (uint8_t)((*d & 0xF0) | c);
+}
+/* P143: the screen scale (0.75 stretched) puts tile edges on pixel centres,
+ * where the GE may sample the texel just outside the tile: transparent, a
+ * 1 px line between two parts of a sprite.  Repeat the edge pixels there. */
+static void tile_border(uint8_t *pg, int x, int y, int w, int h)
+{
+    for (int i = 0; i < h; i++) {
+        px_copy(pg, x - 1, y + i, x, y + i);
+        px_copy(pg, x + w, y + i, x + w - 1, y + i);
+    }
+    for (int i = -1; i <= w; i++) {
+        px_copy(pg, x + i, y - 1, x + i, y);
+        px_copy(pg, x + i, y + h, x + i, y + h - 1);
+    }
+}
+
 /* Decode tile `ti` (func_00413A80 + square sub-block layout) into a page. */
 static int ensure_tile(FlCharBank *b, int ti)
 {
@@ -144,13 +172,14 @@ static int ensure_tile(FlCharBank *b, int ti)
     o = b->tile_tab + rd32(b->d + b->tile_tab + 4 * ti);
     r_gu_char_cnt[2]++;
     lz8_decode(b->d + o + 4, b->n - o - 4, raw, (size_t)(w * h / 2));
-    /* shelf packer; x on even pixels (a byte holds two), 1-2 px gutter */
+    /* shelf packer; x on even pixels (a byte holds two).  Every tile has a
+     * 1 px border of its own edge pixels (tile_border) */
     if (b->n_pages == 0 || b->shelf_x + w + 2 > PAGE) {
-        b->shelf_x = 0;
-        b->shelf_y += b->shelf_h + 1;
+        b->shelf_x = 2;
+        b->shelf_y += b->shelf_h + 2;
         b->shelf_h = 0;
     }
-    if (b->n_pages == 0 || b->shelf_y + h > PAGE) {
+    if (b->n_pages == 0 || b->shelf_y + h + 1 > PAGE) {
         if (b->n_pages == PAGES_MAX) {
             atlas_reset(b);   /* keeps page 0, cleared */
         } else {
@@ -160,7 +189,7 @@ static int ensure_tile(FlCharBank *b, int ti)
             b->pages[b->n_pages++] = np;
             r_gu_char_bytes += PAGE * PAGE / 2;
         }
-        b->shelf_x = b->shelf_y = b->shelf_h = 0;
+        b->shelf_x = 2; b->shelf_y = 1; b->shelf_h = 0;
     }
     t->page = (int16_t)(b->n_pages - 1);
     t->x = (uint16_t)b->shelf_x;
@@ -191,6 +220,7 @@ static int ensure_tile(FlCharBank *b, int ti)
             p += (size_t)s / 2;
         }
     }
+    tile_border(pg, t->x, t->y, w, h);
     sceKernelDcacheWritebackRange(pg, PAGE * PAGE / 2);
     return 0;
 }

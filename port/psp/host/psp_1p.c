@@ -21,28 +21,3 @@ int __wrap_func_00128CA0(void)
 {
     return 1;
 }
-
-/* Button config (P64): func_00149690(p) draws one player's column (title,
- * button rows, vibrate, command, defaults, exit), p[1] = player. Skip the
- * PLAYER2 column; P2's settings stay in the save block untouched. */
-void __real_func_00149690(unsigned char *p);
-void __wrap_func_00149690(unsigned char *p)
-{
-    if (p[1] == 1)
-        return;
-    __real_func_00149690(p);
-}
-
-/* func_00149020 draws both players' cursor bars from D_004F7D10 + i*16
- * (e[0] = row, e[0xC] = bar entry, which func_00149690 resets each frame).
- * For its duration only, give P2 a row past the screen: no case matches,
- * so e[0xC] is left alone and the bar is placed below the display. */
-extern signed char D_004F7D20[];
-void __real_func_00149020(void);
-void __wrap_func_00149020(void)
-{
-    signed char row = D_004F7D20[0];
-    D_004F7D20[0] = 127;
-    __real_func_00149020();
-    D_004F7D20[0] = row;
-}
