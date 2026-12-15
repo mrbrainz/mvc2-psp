@@ -1617,6 +1617,21 @@ window.BACKLOG_ARCHIVE = [
   "note": "Image 8.97 → 7.31 MB: the oracle buffer is now allocated on first use (a build-time patch of a copy, port/psp/patches), and the r_gu tables are sized to 384/256. A state-dump compare against the previous build found 0 diverging words over 21,498 frames, and frame times were unchanged in PPSSPP. Logic hashes can't be compared across builds because they include host pointers; not run on hardware."
  },
  {
+  "id": "P140",
+  "order": 46,
+  "phase": "P4",
+  "size": "M",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md"
+  ],
+  "title": "Hardware speed: cut the fight step to 12 ms on the heavy stages",
+  "description": "P134: the drawn fight step needs to stay under ~12 ms (no profiler) for 60 fps. The ruins stage gets there, but the carnival (fl_clay_draw 3.6 ms) and the clock tower (packet build 3.1 ms) cost 2-2.5 ms more a step. Profile those two stages (PROFILE=2 per-draw counts) and cut their extra mesh cost.",
+  "done_when": "Carnival and clock tower render pass measured before and after with PROFILE=1 NO_FRAME_SKIP=1 on a PSP-2003, shots identical.",
+  "note": "Cheaper vertex recolouring (r_gu_mesh.c) and sparser checks of long-unchanged textures (psp_fe_sync.c, MVC2_TEX_SETTLE=0 off). PSP-2003 A/B: carnival render pass 14.01 -> 13.07 ms, clock tower 13.57 -> 12.71, fight6 shots identical on both. The 12 ms drawn step is not reached and both stages still show mostly 30 fps (P142)."
+ },
+ {
   "id": "P74",
   "order": 49,
   "phase": "P6",

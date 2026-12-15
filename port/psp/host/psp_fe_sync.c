@@ -31,7 +31,13 @@ extern int func_003DD030(int);
 #define SYNC_BSS(a) (mvc2_ee_bss + ((unsigned)(a) - 0x004C2580u))
 #define CK_SLOTS 0x800
 #define PARTS 4
-static struct { unsigned h, fixed, part[PARTS]; int ok; } ck[CK_SLOTS];
+/* P140: a texture whose checks have found nothing for SETTLED frames it was
+ * drawn in has its samples read every PARTS-th frame only (staggered by slot),
+ * so an unannounced rewrite of it can show up to 16 drawn frames late; the
+ * descriptors, palette and define counts are still checked every frame.
+ * MVC2_TEX_SETTLE=N sets SETTLED, 0 = never (as P85). */
+#define SETTLED 64
+static struct { unsigned h, fixed, part[PARTS]; int ok; unsigned clean; } ck[CK_SLOTS];
 
 /* P84: every byte of p[0..n), a word at a time in two interleaved chains
  * (the byte-serial FNV was ~73 us a handle on hardware, multiply-latency
@@ -126,9 +132,18 @@ void __wrap_fe_sync_handle(unsigned h)
     }
     fixed = check_fixed(h);
     if (ck[c].ok && ck[c].h == h && ck[c].fixed == fixed) {
+        static int settled = -1;
+        if (settled < 0) { extern char *getenv(const char *); extern int atoi(const char *);
+            const char *e = getenv("MVC2_TEX_SETTLE"); settled = e ? atoi(e) : SETTLED; }
+        if (settled && ck[c].clean >= (unsigned)settled) {
+            unsigned f = ck[c].clean + c;   /* frames it was drawn in, so none is missed */
+            if (f & (PARTS - 1)) { ck[c].clean++; return; }
+            part = (int)(f / PARTS & (PARTS - 1));
+        }
         pt = check_part(h, part);
-        if (ck[c].part[part] == pt) return;   /* nothing checked has changed */
+        if (ck[c].part[part] == pt) { ck[c].clean++; return; }   /* nothing checked has changed */
     }
+    ck[c].clean = 0;
     {
         extern int psp_prof_on(void);
         extern unsigned long long psp_prof_now(void);

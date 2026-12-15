@@ -1179,6 +1179,39 @@ one build, A/B against `MVC2_PACE_DROP=0`, one run each):
   where the average fit but the frame did not; they cost 0.2-0.6% of logic
   rate and gain no display rate.
 
+Carnival and clock tower mesh cost (P140, 2026-12-15, PSP-2003, `fight6`,
+`STAGE=3` and `STAGE=6`, A/B of two builds, one run each):
+- **Where it went (`PROFILE=2`):** the carnival recolours about 570 vertices
+  in 19 draws a frame, because only the global modulate changes (one 24-vertex
+  mesh is drawn 12 times in different colours). The clock tower makes 100
+  draws a frame against 79, with more textures: the texture sync checks
+  (P85) were about 2.0 ms of its packet build (carnival 1.6), timers included.
+- **Recolouring (`r_gu_mesh.c` `colours_unlit`):** no `floorf` (`ge_color`
+  already clamps and truncates), and runs of one source colour convert once.
+  Bit-identical.
+- **Texture checks (`psp_fe_sync.c`):** a texture whose checks found nothing
+  in 64 drawn frames has its samples read every 4th drawn frame. A rewrite
+  without an unlock can then show up to 16 drawn frames late (was 4);
+  descriptors, palettes and define counts are still checked every frame.
+  `MVC2_TEX_SETTLE=0` turns it off. A log of such rewrites stayed empty over
+  select and four arcade fights (one run, before a small change to the
+  stagger), so the delay was never seen to matter. Other modes not checked.
+- **Result (`PROFILE=1 NO_FRAME_SKIP=1 FIXED_STEP=1`, fight means, ms):**
+
+| Stage | Render pass | Mesh draw | fl_clay_draw | Packet build | Step, normal mode |
+|---|---|---|---|---|---|
+| Carnival | 14.01 -> 13.07 | 7.36 -> 6.35 | 3.55 -> 3.07 | 2.16 -> 1.71 | 11.75 -> 10.92 |
+| Clock tower | 13.57 -> 12.71 | 7.07 -> 6.12 | 2.62 -> 2.46 | 3.12 -> 2.43 | 10.80 -> 9.96 |
+
+  Shots f1-f6 are byte-identical on both stages. The clock tower's hands
+  follow the real-time clock: compare its shots with `MVC2_FIXED_CLOCK=1`.
+- **Display rate unchanged (mostly 30 fps):** the normal-mode step averages in
+  cheaper undrawn steps. A drawn step is 12-15 ms, and `r_gu_present` then
+  waits 1.5-3.5 ms for the GE, so a one-step frame is over P137's 15 ms limit
+  (P142).
+- **Not kept:** `MVC2_PACE_BUDGET_US=16000`. The clock tower then shows 37-59
+  fps, but the game runs at 54-59 steps a second; the carnival does not change.
+
 ## Real hardware (P82)
 
 Verified on a PSP-2003 with ARK-4. PPSSPP accepts all of these; hardware does not:

@@ -75,6 +75,7 @@ window.BACKLOG = {
   "P134",
   "P137",
   "P14",
+  "P140",
   "P21",
   "P22",
   "P23",
@@ -201,6 +202,7 @@ window.BACKLOG = {
     "P139",
     "P140",
     "P141",
+    "P142",
     "P25",
     "P31",
     "P13",
@@ -375,7 +377,7 @@ window.BACKLOG = {
    "done_when": "Each stall's cause is in PSP.md and the dropped frames are measured before and after on hardware."
   },
   {
-   "id": "P140",
+   "id": "P142",
    "order": 46,
    "phase": "P4",
    "size": "M",
@@ -384,9 +386,9 @@ window.BACKLOG = {
    "read": [
     "port/docs/PSP.md"
    ],
-   "title": "Hardware speed: cut the fight step to 12 ms on the heavy stages",
-   "description": "P134: the drawn fight step needs to stay under ~12 ms (no profiler) for 60 fps. The ruins stage gets there, but the carnival (fl_clay_draw 3.6 ms) and the clock tower (packet build 3.1 ms) cost 2-2.5 ms more a step. Profile those two stages (PROFILE=2 per-draw counts) and cut their extra mesh cost.",
-   "done_when": "Carnival and clock tower render pass measured before and after with PROFILE=1 NO_FRAME_SKIP=1 on a PSP-2003, shots identical."
+   "title": "Hardware speed: carnival and clock tower drawn frame under 15 ms",
+   "description": "P140 left a drawn step of 12-15 ms plus a 1.5-3.5 ms wait for the GE in r_gu_present, so one step a frame is over P137's 15 ms limit and the display stays at 30 fps. Candidates: let the GE finish while the next step runs, rec_build (1.4-1.6 ms), the rest of the texture sync checks (about 1 ms, with timer overhead).",
+   "done_when": "Drawn step + GE wait averages under 15 ms in fight6 on STAGE=3 and STAGE=6 on a PSP-2003 and the display rate is measured before and after, shots identical."
   },
   {
    "id": "P141",

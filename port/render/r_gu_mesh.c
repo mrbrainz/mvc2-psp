@@ -464,10 +464,19 @@ COLD static void colours_unlit(MMesh *me, GVtx *g, int matcol, const float modv[
     if (!matcol) {
         float cs[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
         if (!me->textured) cs[0] = cs[1] = cs[2] = 1.f;   /* func_003EEC30 kind 0x25: rgb not halved */
+        /* P140: no floorf (ge_color clamps to >= 0 and truncates) and cs folded
+         * in (a power of two, exact); runs of one source colour convert once */
+        const float *last = NULL;
+        uint32_t lc = 0;
+        for (int k = 0; k < 4; k++) cs[k] *= modv[k];
         for (int i = 0; i < me->nverts; i++) {
-            float c[4];
-            for (int k = 0; k < 4; k++) c[k] = floorf(me->cpu[i].col[k] * cs[k] * modv[k]);
-            g[i].c = ge_color(c, me->textured);
+            const float *s = me->cpu[i].col;
+            if (!last || words_differ(s, last, 4)) {
+                float c[4] = { s[0] * cs[0], s[1] * cs[1], s[2] * cs[2], s[3] * cs[3] };
+                lc = ge_color(c, me->textured);
+                last = s;
+            }
+            g[i].c = lc;
         }
         return;
     }
