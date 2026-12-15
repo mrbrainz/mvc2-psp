@@ -1096,6 +1096,66 @@ fl_clay_draw 17.6 -> 17.0 ms; clip_prepare 1.72 -> 1.25, matrices + ADC
 4.9 -> 4.4. Mesh cost is per draw (~115 draws, ~15 us each), not vertex
 math; fights have no lit draws.
 
+## Per-scene profile (P134, 2026-12-14)
+
+PSP-2003 (ARK-4), PSPLink, build `3a5ad48b6` (after P132/P133). Script
+`p134.txt` (host0, not committed): character select 1,500 frames, then four
+ARCADE fights with `MVC2_CPU_HP=1 MVC2_P1_HP=100`. In each fight it waits
+1,800 frames with the CPU attacking, makes ten hyper attempts, KOs the CPU
+and waits through the win screens. Player team Ruby Heart / SonSon / Amingo.
+`shot` lines mark the scenes in the log. Run A: `PROFILE=1 NO_FRAME_SKIP=1`,
+ms per step, comparable with the tables above. Run B: no `PROFILE`, frame
+skip on (what a player sees). Run C: `PROFILE_BLOCK=60` (new, `psp_prof.c`:
+60-frame blocks, each ended by a `[prof] -- frame N` line) for hypers and
+win screens.
+
+| Scene (run A means) | Render pass | Mesh draw | fl_clay_draw | Packet build | rec_build | Game update | Step (A) | Step (B) | Display (B) |
+|---|---|---|---|---|---|---|---|---|---|
+| Character select | 7.6 | 3.7 | 1.6 | 1.3 | 0.8 | 0.4 | 9.0 | 6.6-6.7 | 59.94 |
+| Desert, vs Rogue's team | 13.5 | 7.2 | 2.8 | 2.9 | 1.4 | 3.4 | 19.6 | 12.9-13.8 | 13.5-30 |
+| Carnival, vs Doctor Doom's team | 14.3 | 7.3 | 3.6 | 2.0 | 1.4 | 2.2 | 19.3 | 11.3-14.6 | 20-31 |
+| Ruins, vs Ryu's team | 12.4 | 6.2 | 2.7 | 2.4 | 1.2 | 1.0 | 15.0 | 9.1-12.4 | 26.5-59.94 |
+| Clock tower | 14.8 | 7.4 | 2.9 | 3.1 | 1.6 | 1.4 | 18.1 | 10.2-13.5 | 17-31 |
+| Win quote, score ranking | 0.2-3 | 1-1.5 | 0.5 | 0.4-0.8 | 0.1-0.2 | 0.2-1.8 | 2-4 | 3-5 | 59.94 |
+
+Step = the platform's `update` per logic step: the whole step, including the
+audio thread (1.0-1.7 ms per frame in fights, as in P106) and, in run A, the
+profiler's timer reads. Run B averages drawn and undrawn steps.
+
+- **Against the last figures:** the fight render pass is 12.4-14.8 ms, against
+  13.2-13.3 after P99 and 17.4 in P112's layout. Character select is
+  7.6 ms (P99: 11.6-11.8) and shows at 59.94 fps. Mesh draw is still about
+  half the fight render pass. The non-mesh scene steps (`func_00152AD0`
+  1.8 ms, the `func_001520E0` and `func_00151A20` lists 1.5-2.5 ms, and
+  `func_00153710`, `func_00153310`, `func_00153390` and `func_001534D0` at
+  0.8-1.1 ms each) make up most of the rest.
+- **Fights by stage and team:** the render pass varies by about 2.5 ms from
+  stage to stage (P140). The carnival's `fl_clay_draw` is 3.0-4.1 ms (mean 3.6; 2.4-3.1
+  elsewhere). The clock tower's packet build is 3.1-3.5 ms (1.7-2.4 on the
+  carnival). The game update varies by team: 3.2-4.2 ms against Rogue's
+  team, 0.8-1.2 against Ryu's (P101: 1.4) (P141).
+- **Fight display is locked at 30 or 20 fps, not limited by step cost:** in
+  run B the ruins fight showed 29.97 fps in blocks averaging 9.4 ms a step,
+  and 59.94 fps in blocks averaging 11.7-12.4 ms. After one frame overruns
+  a vblank, the loop runs two steps a frame. Undrawn steps cost nearly as
+  much as drawn ones (the game still runs its render pass), so two steps
+  never fit in one vblank and the loop stays at 30 fps until a cheap stretch.
+  At ~14.5 ms it locks at 3 steps (20 fps) the same way. Logic stays at
+  59.94 steps/s in every fight (P137).
+- **Hypers:** no hotspot. The super flash blanks the stage: blocks with a
+  hyper start fall to 9.8-11.7 ms (fight 12.7-14.9).
+- **Win screens:** the win quote and score ranking draw in 2-3 ms a step.
+- **Scene-change stalls (run B, frames dropped past the 8-step limit):**
+  - Every fight's start: 52-55 frames (~0.9 s). Run C puts it in the game
+    update, at 18.6 ms averaged over 60 frames (~1.1 s in one block), not
+    in disc reads (6 MB in 258 ms) (P138).
+  - Win pose to win quote: 14-15 frames. The next-opponent globe spends
+    6.6 ms in the game update averaged over its 60-frame block (~0.4 s).
+  - Entering character select: 36 frames (P139).
+- **Not covered:** one player team, four of the stages, one run of each
+  (arcade opponents are random). Hypers were verified only from the shots
+  (super flash, meter spent), and only Ruby Heart's.
+
 ## Real hardware (P82)
 
 Verified on a PSP-2003 with ARK-4. PPSSPP accepts all of these; hardware does not:

@@ -1569,6 +1569,21 @@ window.BACKLOG_ARCHIVE = [
   "note": "Default now (MVC2_ME_BUILD=0: the old path); MVC2_ME_CHECK 295k items 0 differ, PPSSPP shots identical, hot_order.ld regenerated. PSP-2003 fight6: render pass 16.56-16.59 -> 16.20-16.24 ms, fl_clay_draw 4.70 -> 4.59-4.64; normal-mode fight fps about the same (13.0 -> 14.1 in the slowest block)."
  },
  {
+  "id": "P134",
+  "order": 44,
+  "phase": "P4",
+  "size": "M",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md"
+  ],
+  "title": "Hardware speed: profile where it is still slow",
+  "description": "Players report slow places in the current release. Find which scenes (fights by stage and team, supers, select, win screens), profile them on a PSP-2003 with PROFILE=1, and rank the hotspots against the last figures in PSP.md. Each fix worth doing becomes its own ticket under P41.",
+  "done_when": "PSP.md has a dated per-scene profile of the current build, and a ticket exists for each hotspot worth fixing.",
+  "note": "PSP.md 'Per-scene profile (P134)': select and win screens run at 60 fps, and hypers are lighter than plain fight frames. Fights run 12.4-14.8 ms of render pass by stage, but their display is locked at 20-30 fps by pacing (P137); every fight start has a ~1 s game-update stall (P138); heavy stages and teams are in P139-P141. One player team, four stages, one run each; PROFILE_BLOCK=N added to psp_prof.c."
+ },
+ {
   "id": "P77",
   "order": 46,
   "phase": "P6",

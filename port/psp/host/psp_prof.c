@@ -1,5 +1,6 @@
 /* PROFILE=1 (env.txt, testing): average ms per mvc2_frame stage every 300
- * frames.  The stages are the calls in mvc2_frame (port/host/game_loop.c),
+ * frames (PROFILE_BLOCK=N: every N, each block ended by a "[prof] -- frame"
+ * line, to split short scenes such as supers and win quotes).  The stages are the calls in mvc2_frame (port/host/game_loop.c),
  * wrapped at link time (--wrap, port/psp/CMakeLists.txt) so upstream code is
  * not touched; "frame other" is mvc2_frame minus the wrapped stages (the
  * frame-top hooks and the small steps). */
@@ -7,7 +8,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static int on = -1, frames;
+static int on = -1, frames, block = 300;
+extern volatile long mvc2_host_frame;
 static unsigned long long acc[128];   /* 0-9 frame stages; 10+ nested inside them (not subtracted) */
 static const char *names[128];
 static unsigned long long mesh_total;   /* func_003F0500 time, never reset (psp_prof_scene.c) */
@@ -115,6 +117,8 @@ void __wrap_mvc2_frame(void)
     if (on < 0) {
         const char *e = getenv("PROFILE");
         on = e ? (atoi(e) >= 2 ? 2 : 1) : 0;
+        e = getenv("PROFILE_BLOCK");
+        if (e && atoi(e) > 0) block = atoi(e);
         if (on) {   /* each timer read is a syscall: nested timers inflate their parents by this much */
             unsigned long long t0 = now(), t1;
             for (i = 0; i < 1000; i++) t1 = now();
@@ -128,13 +132,14 @@ void __wrap_mvc2_frame(void)
     for (i = 1; i < 10; i++) staged -= acc[i];
     acc[0] += now() - t + staged;   /* staged is minus this frame's stage time */
     names[0] = "frame other (top hooks, small steps)";
-    if (++frames < 300)
+    if (++frames < block)
         return;
     for (i = 0; i < 128; i++) {
-        if (names[i] && acc[i] / 300 >= 100)   /* >= 0.1 ms */
-            fprintf(stderr, "[prof] %6.2f ms  %s\n", acc[i] / 300 / 1000.0, names[i]);
+        if (names[i] && acc[i] / block >= 100)   /* >= 0.1 ms */
+            fprintf(stderr, "[prof] %6.2f ms  %s\n", acc[i] / block / 1000.0, names[i]);
         acc[i] = 0;
     }
+    fprintf(stderr, "[prof] -- frame %ld\n", mvc2_host_frame);
     frames = 0;
 }
 

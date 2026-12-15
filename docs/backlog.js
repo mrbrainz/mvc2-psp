@@ -72,6 +72,7 @@ window.BACKLOG = {
   "P130",
   "P132",
   "P133",
+  "P134",
   "P14",
   "P21",
   "P22",
@@ -194,6 +195,11 @@ window.BACKLOG = {
    "status": "Backlog",
    "depends": [
     "P134",
+    "P137",
+    "P138",
+    "P139",
+    "P140",
+    "P141",
     "P25",
     "P31",
     "P13",
@@ -340,8 +346,51 @@ window.BACKLOG = {
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
   },
   {
-   "id": "P134",
-   "order": 44,
+   "id": "P137",
+   "order": 45,
+   "phase": "P4",
+   "size": "S",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/docs/PSP.md",
+    "port/platform/platform_psp.c"
+   ],
+   "title": "Hardware speed: fights stay at 30 fps after one overrun",
+   "description": "P134: after a frame overruns a vblank, platform_psp.c runs two steps a frame. An undrawn step costs nearly as much as a drawn one, so the loop never gets back to one step a frame: fights show 30 fps (20 at ~14.5 ms a step) even in stretches averaging 9.4 ms a step. The arcade slows down rather than skipping frames. Find a pacing rule that returns to one step a frame when a single step fits, for example by absorbing an overrun of one vblank as slowdown, and measure what it costs in logic rate.",
+   "done_when": "On a PSP-2003, the P134 run-B fights show a higher display rate than P134's figures, with the logic rate and 'slowed' count recorded before and after in PSP.md."
+  },
+  {
+   "id": "P138",
+   "order": 46,
+   "phase": "P4",
+   "size": "S",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/docs/PSP.md"
+   ],
+   "title": "Hardware speed: ~1 s stall at the start of every fight",
+   "description": "P134: each fight's start drops 52-55 frames (~0.9 s) past the 8-step limit. The time is in the game update (18.6 ms averaged over a 60-frame block), not in disc reads. Find what runs there (PROFILE_BLOCK, temporary timers), and make it cheaper or spread it out without changing game state.",
+   "done_when": "The stall's cause is recorded in PSP.md, and the frames dropped at fight start are measured before and after on hardware (MVC2_STATE_DUMP unchanged if code changed)."
+  },
+  {
+   "id": "P139",
+   "order": 46,
+   "phase": "P4",
+   "size": "S",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/docs/PSP.md"
+   ],
+   "title": "Hardware speed: stalls entering the win quote, next-opponent globe and character select",
+   "description": "P134: smaller scene-change stalls than P138. Win pose to win quote drops 14-15 frames, the next-opponent globe spends ~0.4 s in the game update, and entering character select drops 36 frames. Find the cause; probably shared with P138, so do that first.",
+   "done_when": "Each stall's cause is in PSP.md and the dropped frames are measured before and after on hardware."
+  },
+  {
+   "id": "P140",
+   "order": 46,
    "phase": "P4",
    "size": "M",
    "status": "Ready",
@@ -349,9 +398,23 @@ window.BACKLOG = {
    "read": [
     "port/docs/PSP.md"
    ],
-   "title": "Hardware speed: profile where it is still slow",
-   "description": "Players report slow places in the current release. Find which scenes (fights by stage and team, supers, select, win screens), profile them on a PSP-2003 with PROFILE=1, and rank the hotspots against the last figures in PSP.md. Each fix worth doing becomes its own ticket under P41.",
-   "done_when": "PSP.md has a dated per-scene profile of the current build, and a ticket exists for each hotspot worth fixing."
+   "title": "Hardware speed: cut the fight step to 12 ms on the heavy stages",
+   "description": "P134: the drawn fight step needs to stay under ~12 ms (no profiler) for 60 fps. The ruins stage gets there, but the carnival (fl_clay_draw 3.6 ms) and the clock tower (packet build 3.1 ms) cost 2-2.5 ms more a step. Profile those two stages (PROFILE=2 per-draw counts) and cut their extra mesh cost.",
+   "done_when": "Carnival and clock tower render pass measured before and after with PROFILE=1 NO_FRAME_SKIP=1 on a PSP-2003, shots identical."
+  },
+  {
+   "id": "P141",
+   "order": 46,
+   "phase": "P4",
+   "size": "S",
+   "status": "Ready",
+   "depends": [],
+   "read": [
+    "port/docs/PSP.md"
+   ],
+   "title": "Hardware speed: game update cost by team",
+   "description": "P134: the fight game update (func_003D6FF0) is 3.2-4.2 ms against Rogue's team and 0.8-1.2 ms against Ryu's (P101: 1.4). Find which characters or effects cost the extra time (task timers, P09's logic profile) and whether any of it is port glue that can be cut.",
+   "done_when": "PSP.md has the game update by character or effect for at least three teams, and a fix ticket or a reason none is worth doing."
   },
   {
    "id": "P135",
