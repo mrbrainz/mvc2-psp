@@ -1710,6 +1710,21 @@ window.BACKLOG_ARCHIVE = [
   "note": "Same cause and fixes as P138: dropped frames 33 to 15 entering character select, 14 to 8 at the globe, 2 to 1 at the win quote (PSP-2003, over USB)."
  },
  {
+  "id": "P141",
+  "order": 46,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md"
+  ],
+  "title": "Hardware speed: game update cost by team",
+  "description": "P134: the fight game update (func_003D6FF0) is 3.2-4.2 ms against Rogue's team and 0.8-1.2 ms against Ryu's (P101: 1.4). Find which characters or effects cost the extra time (task timers, P09's logic profile) and whether any of it is port glue that can be cut.",
+  "done_when": "PSP.md has the game update by character or effect for at least three teams, and a fix ticket or a reason none is worth doing.",
+  "note": "The cost follows the stage, not the team: stages with animated scenery rewrote vertices the slow way. psp_stage.c does it directly: desert 3.45 to 1.4 ms, ice cave 2.85 to 1.6, stages 3/12 2.0 to 1.7 (PSP-2003); output identical to the game's own callbacks. The remaining ~1.4 ms has no hotspot."
+ },
+ {
   "id": "P143",
   "order": 47,
   "phase": "P4",

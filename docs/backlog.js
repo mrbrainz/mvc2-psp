@@ -80,6 +80,7 @@ window.BACKLOG = {
   "P139",
   "P14",
   "P140",
+  "P141",
   "P142",
   "P143",
   "P144",
@@ -358,20 +359,6 @@ window.BACKLOG = {
    "title": "Check the XMB music encoder on Windows and Linux",
    "description": "mvc2-snd0 and the workflow's snd0 jobs have only run as a local macOS build. Run psp-release by hand (workflow_dispatch) after pushing, then check the packages.",
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
-  },
-  {
-   "id": "P141",
-   "order": 46,
-   "phase": "P4",
-   "size": "S",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/docs/PSP.md"
-   ],
-   "title": "Hardware speed: game update cost by team",
-   "description": "P134: the fight game update (func_003D6FF0) is 3.2-4.2 ms against Rogue's team and 0.8-1.2 ms against Ryu's (P101: 1.4). Find which characters or effects cost the extra time (task timers, P09's logic profile) and whether any of it is port glue that can be cut.",
-   "done_when": "PSP.md has the game update by character or effect for at least three teams, and a fix ticket or a reason none is worth doing."
   },
   {
    "id": "P148",

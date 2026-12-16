@@ -1192,6 +1192,41 @@ starts 52 -> 21, win quote 2 -> 1, globe 14 -> 8.
 - **Tools:** `STEP_LOG=N` logs game steps of N ms or more. `SLOW_STEP=N` in a
   HOTPROF build samples the call stack of such steps (`psp_hot.c`).
 
+Game update by stage, not team (P141, 2026-12-16, PSP-2003, `PROFILE=1`
+`PROFILE_BLOCK=300 NO_FRAME_SKIP=1`, `STAGE=` and `MVC2_CPU_TEAM=` forced,
+ms a step while the CPU attacks an idle player 1):
+- **Teams:** nine teams of one character each (Rogue, Ryu, Doctor Doom,
+  Magneto, Thanos, Sentinel, Blackheart, Spider-Man, Ruby Heart) on stage 2
+  all cost 1.35-1.75. P134's dear team was on the desert stage.
+- **Stages, before -> after:**
+
+| Stage | Before | After |
+|---|---|---|
+| 1, 10 (desert) | 3.43-3.47 | 1.34-1.40 |
+| 7 (ice cave) | 2.84-2.87 | 1.56-1.59 |
+| 3, 12 | 2.03 | 1.70 |
+| 16 | 1.99-2.01 | 1.87-1.90 |
+| 5, 14 | 1.64-1.75 | 1.43-1.54 |
+| 0, 2, 4, 6, 8, 9, 11, 13, 15 | 0.8-1.5 | not measured again (2: the same) |
+
+- **Cause:** these stages move mesh vertices every step (callbacks passed to
+  `func_00170E60`). Each vertex cost up to three handle lookups and a
+  degrees-to-turn conversion in emulated doubles, and each mesh ended in the
+  EE's data-cache walk (`func_00104630`), hundreds of empty calls here.
+- **Fix:** `psp_stage.c`: the cache walk is a no-op, the handle lookup is one
+  call, the turn is exact in integers, and the five vertex callbacks walk the
+  mesh once. In a normal desert fight the step went from 14.3-15.2 to
+  12.1-12.5 ms; display over the same stretch 60/60/51 -> 60/60/54 fps.
+- **Unchanged output:** each callback run beside the game's own on the same
+  packet, 15,000+ calls on stages 1, 3 and 7, over a million words written,
+  none different (PPSSPP, temporary check). `compare_ports.py`: 220 frame
+  records and two snapshots a stage identical up to the heap's end.
+- **What is left** (~1.4) is spread over the object dispatch and the
+  fighters' own logic; no single function is worth a ticket.
+- **Tool:** `SLOW_BLOCK=N` with `SLOW_STEP=1` in a HOTPROF build samples the
+  game update over N frames (`psp_hot.c`). It only names functions:
+  instrumented small calls look dearer than they are.
+
 Pacing after an overrun (P137, 2026-12-15, PSP-2003, `p134.txt` as run B,
 one build, A/B against `MVC2_PACE_DROP=0`, one run each):
 - **Rule (`platform_psp.c`):** when a frame is one vblank late and the

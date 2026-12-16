@@ -32,4 +32,4 @@ A PSP build of the Marvel vs. Capcom 2 decompilation, as a new platform backend 
 
 ## Status (max 3 lines; replace, never append)
 - Boots and plays on a PSP-2003 (ARK-4) after the P82 hardware fixes; release pipeline done (P68-P71, P81).
-- Next: P141 (game update; fights show 53-59 fps since P142, PSP.md) or P123 (seeds 17/40 split; blocks P42). Audio fixed on hardware (P124 NaN music gain, P125 mix headroom). Packaging done (P72, P51). PSP-1000 parked (P80). ME work parked: P117 blocked.
+- Next: P123 (seeds 17/40 split; blocks P42). Fights show 53-59 fps since P142 (PSP.md). Audio fixed on hardware (P124 NaN music gain, P125 mix headroom). Packaging done (P72, P51). PSP-1000 parked (P80). ME work parked: P117 blocked.

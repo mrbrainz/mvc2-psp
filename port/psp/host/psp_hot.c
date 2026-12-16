@@ -11,7 +11,9 @@
  * millisecond instead, and logs each game step that took N samples or more:
  * "[slow] frame F: S samples, W waiting", then "[slow] <address> <inclusive>
  * <self>" lines, most inclusive first.  Addresses are relative to
- * psp_hot_dump. */
+ * psp_hot_dump.
+ * SLOW_BLOCK=N (with SLOW_STEP, P141) adds samples up over N frames instead,
+ * counting only those inside func_003D6FF0 (the game update). */
 #include <pspthreadman.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -28,7 +30,7 @@ NI void psp_hot_dump(void);
 #define DEPTH 256
 static volatile uint32_t st_fn[DEPTH], st_sp[DEPTH];
 static volatile int st_n;
-static int slow;                     /* 0 = count calls */
+static int slow, slow_block;                     /* 0 = count calls */
 static uint32_t main_lo, main_hi;    /* the main thread's stack */
 
 NI __attribute__((used)) void psp_hot_enter(void *fn, void *site)
@@ -85,14 +87,14 @@ NI static int sampler(SceSize args, void *argp)
         SceKernelThreadInfo ti;
         int n, i, k;
         sceKernelDelayThread(1000);
-        if (mvc2_host_frame != frame) {
+        if (mvc2_host_frame != frame && (!slow_block || mvc2_host_frame / slow_block != frame / slow_block || frame < 0)) {
             if (samples >= slow) {
                 fprintf(stderr, "[slow] frame %ld: %d samples, %d waiting\n", frame, samples, waits);
-                for (k = 0; k < 45; k++) {
+                for (k = 0; k < (slow_block ? 120 : 45); k++) {
                     int best = -1;
                     for (i = 0; i < n_seen; i++)
                         if (seen[i].incl > 0 && (best < 0 || seen[i].incl > seen[best].incl)) best = i;
-                    if (best < 0 || seen[best].incl * 50 < samples) break;
+                    if (best < 0 || seen[best].incl * (slow_block ? 150 : 50) < samples) break;
                     fprintf(stderr, "[slow] %d %d %d\n", (int)(seen[best].fn - (uint32_t)(uintptr_t)&psp_hot_dump),
                             seen[best].incl, seen[best].self);
                     seen[best].incl = 0;
@@ -101,11 +103,16 @@ NI static int sampler(SceSize args, void *argp)
             frame = mvc2_host_frame;
             n_seen = samples = waits = 0;
         }
+        n = st_n;
+        if (slow_block) {
+            extern void __wrap_func_003D6FF0(int, int, int, int);
+            for (i = 0; i < n && st_fn[i] != (uint32_t)(uintptr_t)&__wrap_func_003D6FF0; i++) ;
+            if (i == n) continue;
+        }
         samples++;
         memset(&ti, 0, sizeof ti);
         ti.size = sizeof ti;
         if (sceKernelReferThreadStatus(main_th, &ti) >= 0 && (ti.status & PSP_THREAD_WAITING)) waits++;
-        n = st_n;
         for (i = 0; i < n; i++) {
             uint32_t f = st_fn[i];
             for (k = 0; k < i && st_fn[k] != f; k++) ;
@@ -138,6 +145,8 @@ NI void psp_hot_init(void)
     main_lo = (uint32_t)(uintptr_t)ti.stack;
     main_hi = main_lo + ti.stackSize;
     slow = atoi(e);
+    e = getenv("SLOW_BLOCK");
+    slow_block = e ? atoi(e) : 0;
     th = sceKernelCreateThread("slow_step", sampler, 0x11, 0x4000, 0, NULL);
     if (th >= 0) sceKernelStartThread(th, 0, NULL);
     fprintf(stderr, "[slow] sampling, %d ms steps and over\n", slow);
