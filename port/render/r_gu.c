@@ -98,11 +98,20 @@ static struct {
 static int mem_tex, mem_ntex;   /* texture pixel bytes held, count */
 
 /* ---------------- display list ---------------- */
+/* P136: r_gu_wide_op() */
+#include "r_gu_wide.h"
 /* Presentation (P23): FIT keeps the game's aspect (640x448 -> 389x272,
  * centred), STRETCH fills 480x272. COLOR16: 5650 frame buffers, dithered
  * (half the VRAM and fill bandwidth; set before r_init). */
 static int present_stretch, present_c16;
-void r_gu_set_present(int stretch, int color16) { present_stretch = stretch != 0; present_c16 = color16 != 0; }
+/* P136: WIDE is FIT's scale with nothing cut at the sides: the picture goes
+ * on to both screen edges (an opt-in: it shows more than the arcade).  The
+ * play field and the game's logic do not change.  wide_pad: the game pixels
+ * added on each side.  psp_wide.c tags the HUD and select-screen pieces. */
+static int present_wide;
+static float wide_pad;
+int r_gu_wide(void) { return present_wide; }
+void r_gu_set_present(int mode, int color16) { present_stretch = mode == 1; present_wide = mode == 2; present_c16 = color16 != 0; }
 
 unsigned r_gu_vp_gen = 1;   /* P110: bumped when the viewport or canvas mapping may have changed (r_gu_mesh.c) */
 static void set_mapping(void)
@@ -113,16 +122,44 @@ static void set_mapping(void)
     if (present_stretch) { R.sx = (float)SCR_W / dw; R.sy = (float)SCR_H / dh; }
     R.ox = (SCR_W - dw * R.sx) * 0.5f;
     R.oy = (SCR_H - dh * R.sy) * 0.5f;
+    wide_pad = present_wide ? R.ox / R.sx : 0.f;
     r_gu_vp_gen++;
 }
 
-/* switch FIT/STRETCH while running (the next frame's clear covers the bars) */
-void r_gu_toggle_stretch(void)
+/* STRETCH -> FIT -> WIDE while running (the next frame's clear covers the bars) */
+void r_gu_next_present(void)
 {
-    present_stretch = !present_stretch;
+    if (present_stretch) present_stretch = 0;
+    else if (!present_wide) present_wide = 1;
+    else { present_wide = 0; present_stretch = 1; }
     set_mapping();
 }
-int r_gu_stretch(void) { return present_stretch; }
+int r_gu_present_mode(void) { return present_stretch ? 1 : present_wide ? 2 : 0; }
+
+/* P136: what to do with the meshes drawn next (wide mode only) */
+static int wide_op;
+void r_gu_wide_op(int op) { wide_op = present_wide ? op : 0; }
+/* clip.x in GE NDC; one game pixel is 2 * sx / 480.  Columns: x 0,4,8,12, w 3,7,11,15 */
+static void wide_clip(float *m)
+{
+    const float px = 2.f * R.sx / SCR_W, pad = wide_pad * px;
+    float a, f;
+    a = m[15] != 0.f ? m[12] / m[15] : 0.f;   /* the piece's origin */
+    if (wide_op == WIDE_OUT) {               /* to the nearer screen edge */
+        f = a < 0.f ? -pad : pad;
+        for (int i = 0; i < 16; i += 4) m[i] += f * m[i + 3];
+    } else if (wide_op == WIDE_BAR || wide_op == WIDE_GAUGE) {   /* origin at the inner end: lengthen by the padding */
+        float len = (wide_op == WIDE_BAR ? WIDE_BAR_END : WIDE_GAUGE_END) * px - fabsf(a);
+        f = 1.f + pad / len;
+        for (int i = 0; i < 16; i += 4) m[i] = a * m[i + 3] + f * (m[i] - a * m[i + 3]);
+    } else if (wide_op == WIDE_BACK) {       /* a backdrop made for 4:3: larger about the middle of the screen */
+        f = SCR_W / (SCR_W - 2.f * R.ox);
+        for (int i = 0; i < 16; i += 4) { m[i] *= f; m[i + 1] *= f; }
+    } else if (wide_op >= WIDE_FAR) {        /* far scenery that ends short: wider by the percentage */
+        f = (float)wide_op / 100.f;
+        for (int i = 0; i < 16; i += 4) m[i] *= f;
+    }
+}
 
 static void rec_build(void);   /* P103 */
 static void me_wait_all(void), me_prof(void), me_diag(void), me_init(void), me_release(void);   /* P104 */
@@ -140,8 +177,10 @@ static void apply_scissor(void)
     int x0 = (int)floorf(R.scissor[0] * R.sx + R.ox), y0 = (int)floorf(R.scissor[1] * R.sy + R.oy);
     int x1 = (int)ceilf((R.scissor[0] + R.scissor[2]) * R.sx + R.ox);
     int y1 = (int)ceilf((R.scissor[1] + R.scissor[3]) * R.sy + R.oy);
-    if (x1 > SCR_W) x1 = SCR_W;
+    if (x1 > SCR_W - (int)floorf(R.ox)) x1 = SCR_W - (int)floorf(R.ox);   /* the picture's edge */
+    if (x1 < x0) x1 = x0;
     if (y1 > SCR_H) y1 = SCR_H;
+    if (present_wide && R.scissor[0] <= 0 && R.scissor[2] >= FL_SCREEN_W) { x0 = 0; x1 = SCR_W; }
     sceGuScissor(x0, y0, x1 - x0, y1 - y0);   /* PSPSDK: x, y, width, height */
 }
 
@@ -336,9 +375,17 @@ static void canvas_bind(void)
         mesh_bd_ok = 0;   /* depth mask */
         sceGuScissor(0, 0, SCR_W, SCR_H);
         sceGuDepthMask(GU_FALSE);
-        sceGuClearColor(0xFF000000u | (c & 0xFF) << 16 | (c & 0xFF00) | ((c >> 16) & 0xFF));
+        c = 0xFF000000u | (c & 0xFF) << 16 | (c & 0xFF00) | ((c >> 16) & 0xFF);
+        int bars = R.ox > 0.f && !present_wide;   /* FIT: black outside the picture */
+        sceGuClearColor(bars ? 0xFF000000u : c);
         sceGuClearDepth(0);
         sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+        if (bars && c != 0xFF000000u) {   /* the game's colour inside it */
+            int x0 = (int)floorf(R.ox);
+            sceGuScissor(x0, 0, SCR_W - 2 * x0, SCR_H);
+            sceGuClearColor(c);
+            sceGuClear(GU_COLOR_BUFFER_BIT);
+        }
         apply_scissor();
         R.clear_pending = 0;
     }
@@ -596,9 +643,20 @@ static float depth_of(float z)
     return d * 65535.f;
 }
 
+/* P136: a fade or background that spans the game's whole width spans the
+ * wide screen: its ends at 0 and 640 go to the screen edges */
+static int wide_span;
+static void wide_test(const FlVec4 *v, int n)
+{
+    float a = v[0].x, b = a;
+    for (int k = 1; k < n; k++) { if (v[k].x < a) a = v[k].x; if (v[k].x > b) b = v[k].x; }
+    wide_span = a - (float)R.origin_x <= 1.f && b - (float)R.origin_x >= FL_SCREEN_W - 1;
+}
 static void put(GuVtx *o, const FlVec4 *v, const float *uv, uint32_t c, int tw, int th)
 {
-    o->x = floorf(v->x - (float)R.origin_x) * R.sx + R.ox;
+    float gx = floorf(v->x - (float)R.origin_x);
+    if (wide_span) gx = gx <= 1.f ? fminf(gx, -wide_pad - 1.f) : gx >= FL_SCREEN_W - 1 ? fmaxf(gx, FL_SCREEN_W + wide_pad + 1.f) : gx;
+    o->x = gx * R.sx + R.ox;
     o->y = floorf(v->y - (float)R.origin_y) * R.sy + R.oy;
     o->z = depth_of(v->z);
     o->u = uv ? uv[0] * tw : 0.f;
@@ -1146,6 +1204,7 @@ int fl_tri_tex(const FlTri *t)
     TexRec *tx = bind_current();
     GuVtx *o;
     if (!tx) return 0;
+    if (present_wide) wide_test(t->v, 3);
     o = verts(3);
     for (int k = 0; k < 3; k++)
         put(&o[k], &t->v[k], t->uv[k], color_tex(t->argb[k]), tx->w, tx->h);
@@ -1156,6 +1215,7 @@ int fl_tri(const FlTri *t)
 {
     GuVtx *o;
     use(-1, RM_FLAT, -1);
+    if (present_wide) wide_test(t->v, 3);
     o = verts(3);
     for (int k = 0; k < 3; k++)
         put(&o[k], &t->v[k], NULL, color_flat(t->argb[k]), 0, 0);
@@ -1172,6 +1232,7 @@ int fl_sprite_tex(const FlSprite *s)
     if (!tx) return 0;
     c = color_tex(s->argb);
     a = s->v[0]; b = s->v[1];
+    if (present_wide) wide_test(s->v, 2);
     a.z = b.z;   /* GS SPRITE: Z from the second vertex */
     k = (a.w != 0.f) ? b.w / a.w : 1.f;   /* one RGBAQ: uv1 * w1 / w0 */
     uv0[0] = s->uv[0][0]; uv0[1] = s->uv[0][1];
@@ -1199,6 +1260,7 @@ int fl_quad_tex(const FlQuad *q)
     static const int strip[6] = { 0, 1, 2, 1, 3, 2 };
     GuVtx *o;
     if (!tx) return 0;
+    if (present_wide) wide_test(q->t[0].v, 3);
     o = verts(6);
     for (int k = 0; k < 6; k++)
         put(&o[k], v[strip[k]], uv[strip[k]], color_tex(col[strip[k]]), tx->w, tx->h);
@@ -1644,6 +1706,12 @@ typedef struct RecItem {
 } RecItem;
 #define REC_MAX 32   /* P142: was 128; smaller runs start the GE sooner, less is left to wait for at the end */
 static RecItem rec[REC_MAX];
+#define REC_Z_NONE -9.f
+static float rec_z[REC_MAX];         /* rec_layers */
+static uint8_t rec_lay[REC_MAX];     /* drawn with r_gu_layers(1) */
+static int layers_on, layers_seen;
+void r_gu_layers(int on) { layers_on = on; }   /* psp_node_draw.c */
+static void layer_z(float *m, float z);
 static int rec_n, rec_mode = -1, rec_busy;
 static unsigned rec_bad, rec_items;
 
@@ -1942,6 +2010,7 @@ static void rec_build_me(void)
             float pj[16];
             memcpy(pj, it->clip, sizeof pj);
             depth_zoom(pj, it->verts, it->idx, it->count);
+            layer_z(pj, rec_z[k]);
             memcpy(m->proj, pj, sizeof pj);
         }
         m->vaddr = (uint32_t)(uintptr_t)(it->ge_verts ? it->ge_verts : it->verts);
@@ -2017,10 +2086,77 @@ static void me_prof(void)
     me_words0 = w; me_held = 0;
 }
 
+/* P149: meshes that face the camera squarely (one depth all over) less than
+ * a 16-bit step or two apart: the attract's MARVEL and CAPCOM rings are 0.2
+ * to 0.7 of a step from each other, so on the GE (whose 24-bit matrices can
+ * be off by a step too) they swapped from frame to frame.  Where two differ
+ * by less than LAYER_GAP steps, those of this run are taken in the order of
+ * their true depths and each is put at least LAYER_GAP nearer than the last;
+ * equal depths stay equal.  Only for the attract sequence (r_gu_layers): in
+ * fights it moved the portraits over their frames' corners.  rec_z: the GE NDC to draw the item at, or
+ * REC_Z_NONE. */
+#define LAYER_GAP 2.f
+#define LAYER_SAME 0.06f   /* steps; float noise is 0.02 */
+static int rec_flat(const RecItem *it, int all, float *step)
+{
+    const GuVtxIdx *vv = (const GuVtxIdx *)it->verts;
+    const float *m = it->clip;
+    const int n = all ? it->count : 4;
+    float lo = 9.f, hi = -9.f;
+    for (int k = 0; k < n; k++) {
+        const float *q = &vv[it->idx[all ? k : k * (it->count - 1) / 3]].x;
+        float w = q[0] * m[3] + q[1] * m[7] + q[2] * m[11] + m[15], z;
+        if (!(w > 0.f)) return 0;
+        z = (q[0] * m[2] + q[1] * m[6] + q[2] * m[10] + m[14]) / w;
+        if (z < lo) lo = z;
+        if (z > hi) hi = z;
+        if (hi > DEPTH_N0 || (hi - lo) * DEPTH_K1 * 32767.5f > LAYER_SAME) return 0;
+    }
+    *step = (hi + 1.f) * DEPTH_K1 * 32767.5f;
+    return 1;
+}
+
+static void rec_layers(void)
+{
+    uint8_t ord[REC_MAX];
+    float st[REC_MAX], at = 0.f;
+    int n = 0, close = 0;
+    for (int i = 0; i < rec_n; i++) rec_z[i] = REC_Z_NONE;
+    if (!layers_seen) return;
+    layers_seen = 0;
+    for (int i = 0; i < rec_n; i++) {
+        int j;
+        if (!rec_lay[i] || !rec[i].zwrite || rec[i].ztest == 0 || rec[i].ztest == 7 || !rec_flat(&rec[i], 0, &st[i])) continue;
+        for (j = n++; j > 0 && st[ord[j - 1]] > st[i]; j--) ord[j] = ord[j - 1];
+        ord[j] = (uint8_t)i;
+    }
+    for (int k = 1; k < n && !close; k++) {
+        float d = st[ord[k]] - st[ord[k - 1]];
+        close = d > LAYER_SAME && d < LAYER_GAP;
+    }
+    if (!close) return;
+    for (int k = 0, last = -1; k < n; k++) {
+        const int i = ord[k];
+        float f;
+        if (!rec_flat(&rec[i], 1, &f)) continue;   /* the samples missed a layer */
+        if (last < 0 || (st[i] - st[last] > LAYER_SAME && st[i] >= at + LAYER_GAP)) at = st[i];
+        else if (st[i] - st[last] > LAYER_SAME) at += LAYER_GAP;
+        last = i;
+        rec_z[i] = -1.f + at / 32767.5f;
+    }
+}
+
+static void layer_z(float *m, float z)
+{
+    if (z == REC_Z_NONE) return;
+    for (int r = 0; r < 4; r++) m[r * 4 + 2] = m[r * 4 + 3] * z;
+}
+
 static void rec_build(void)
 {
     if (!rec_n || rec_busy) return;
     rec_busy = 1;
+    rec_layers();
     if (me_on) {
         unsigned long long t = psp_prof_on() ? psp_prof_now() : 0;
         rec_build_me();
@@ -2055,6 +2191,31 @@ static void rec_build(void)
     rec_busy = 0;
 }
 
+/* P136: the power gauges' frames, level discs' rims and labels of both
+ * players are one mesh: each half's discs go out to the screen edge and the
+ * straight part between them is lengthened.  A life bar's frame has the
+ * portrait's border in the same mesh.  A copy in list memory. */
+static const void *wide_frame(const float m[16], const void *verts, const uint16_t *idx, int count)
+{
+    const GuVtx *v = (const GuVtx *)verts;
+    const float px = 2.f * R.sx / SCR_W, pad = wide_pad * px;
+    const int bar = wide_op == WIDE_BAR_FRAME;
+    const float in = bar ? fabsf(m[12] / m[15]) : WIDE_GAUGE_IN * px, end = (bar ? WIDE_BAR_STRAIGHT : WIDE_GAUGE_STRAIGHT) * px;
+    int n = 0;
+    GuVtx *o;
+    for (int k = 0; k < count; k++) if (idx[k] >= n) n = idx[k] + 1;
+    r_gu_begin((unsigned)n * sizeof *o + 64);
+    o = (GuVtx *)sceGuGetMemory((int)(n * sizeof *o));
+    for (int k = 0; k < n; k++) {
+        float w = v[k].x * m[3] + v[k].y * m[7] + v[k].z * m[11] + m[15];
+        float x = (v[k].x * m[0] + v[k].y * m[4] + v[k].z * m[8] + m[12]) / w, a = fabsf(x), d;
+        d = a <= in ? 0.f : a >= end ? pad : pad * (a - in) / (end - in);
+        o[k] = v[k];
+        o[k].x += (x < 0.f ? -d : d) * w / m[0];
+    }
+    return o;
+}
+
 int r_gu_mesh_draw(const float clip[16], uint32_t tex, const void *verts, const void *ge_verts, const uint16_t *idx,
                    const uint16_t *ge_idx, int count, float su, float sv, float ou, float ov)
 {
@@ -2069,8 +2230,11 @@ int r_gu_mesh_draw(const float clip[16], uint32_t tex, const void *verts, const 
         canvas_bind();   /* the frame's clear first */
     }
     if (rec_n == REC_MAX) { if (psp_prof_on()) psp_prof_add(61, "  rec_build at REC_MAX (count)", 1000); rec_build(); }
+    if (wide_op >= WIDE_BAR_FRAME && wide_op <= WIDE_FRAME) { verts = wide_frame(clip, verts, idx, count); ge_verts = NULL; ge_idx = NULL; }
     it = &rec[rec_n++];
+    rec_lay[rec_n - 1] = (uint8_t)layers_on; layers_seen |= layers_on;
     memcpy(it->clip, clip, sizeof it->clip);
+    if (wide_op) wide_clip(it->clip);
     it->verts = verts; it->ge_verts = ge_verts; it->idx = idx; it->ge_idx = ge_idx;
     it->tex = tex; it->count = count; it->su = su; it->sv = sv; it->ou = ou; it->ov = ov;
     it->blend_ok = R.blend_ok; it->bl_op = R.bl_op; it->bl_src = R.bl_src; it->bl_dst = R.bl_dst;

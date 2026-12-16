@@ -74,6 +74,7 @@ window.BACKLOG = {
   "P133",
   "P134",
   "P135",
+  "P136",
   "P137",
   "P14",
   "P140",
@@ -83,6 +84,7 @@ window.BACKLOG = {
   "P145",
   "P146",
   "P147",
+  "P149",
   "P21",
   "P22",
   "P23",
@@ -396,23 +398,6 @@ window.BACKLOG = {
    "title": "Hardware speed: game update cost by team",
    "description": "P134: the fight game update (func_003D6FF0) is 3.2-4.2 ms against Rogue's team and 0.8-1.2 ms against Ryu's (P101: 1.4). Find which characters or effects cost the extra time (task timers, P09's logic profile) and whether any of it is port glue that can be cut.",
    "done_when": "PSP.md has the game update by character or effect for at least three teams, and a fix ticket or a reason none is worth doing."
-  },
-  {
-   "id": "P136",
-   "order": 42,
-   "phase": "P2",
-   "size": "L",
-   "status": "Ready",
-   "depends": [
-    "P135"
-   ],
-   "read": [
-    "port/docs/PSP.md#native-169-view-p135-2026-12-15-go-as-an-opt-in",
-    "port/render/r_gu.c"
-   ],
-   "title": "Widescreen: native 16:9 view as an opt-in setting",
-   "description": "Implement the approach P135 settles on: a wider projection and canvas, culling widened to match, HUD kept at the screen edges, and a setting beside FIT/STRETCH (off by default). Asked for by the user: fades and flashes cover the full width, not just the 4:3 middle; health and power bars lengthened to reach both screen edges; on character select, the left and right panels (the chosen character options) moved outwards away from the globe, with nothing left hanging.",
-   "done_when": "With the setting on, attract, select, fights and win screens fill 480x272 without stretched art, holes in the stage or clipped sprites, on hardware; with it off, frames are unchanged."
   },
   {
    "id": "P148",

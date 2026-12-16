@@ -138,7 +138,7 @@ log=off
 
 | Setting | Values |
 | --- | --- |
-| `screen` | `stretch` (full 480x272, default) or `fit` (the original 4:3). L+R+Select in game switches it and saves the choice. |
+| `screen` | `stretch` (full 480x272, default), `fit` (the original 4:3) or `wide` (native 16:9: the 4:3 play field with more of the stage at the sides, unstretched). L+R+Select in game goes to the next one and saves the choice. |
 | `color` | `32` (default) or `16` (dithered 16-bit colour: faster drawing, gradients may band) |
 | `unlock` | `stock` (default: characters and extras are unlocked by playing, as on the original) or `all` (everything unlocked) |
 | `log` | `off` (default) or `on` (write `mvc2_psp.log` to the game folder, for bug reports) |

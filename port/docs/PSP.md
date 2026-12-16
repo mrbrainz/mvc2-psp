@@ -1348,7 +1348,7 @@ with more than four arguments go through `port/psp/host/psp_gu_shim.c`.
   **stretch** fills 480x272. **fit**: the game's displayed area (640x448)
   with its aspect kept (389x272, centred; HUD text readable over a full
   arcade run). `ms0:/PSP/GAME/mvc2/settings.txt` (written with the defaults on
-  first run): `screen=stretch|fit`, `color=32|16`, `unlock=stock|all`, `log=off|on`; L+R+Select in game swaps
+  first run): `screen=stretch|fit|wide`, `color=32|16`, `unlock=stock|all`, `log=off|on`; L+R+Select in game swaps
   the screen mode and saves it (the game does not see that press).
   `color=16`: dithered 5650 draw/display buffers, half the VRAM (557 KB freed)
   and fill bandwidth; read at start. Default 32, as 16 can band gradients;
@@ -1494,7 +1494,50 @@ not run on hardware, so its cost in fps is unknown.
 - **Title and mode select:** the backgrounds end short of the wide edges and
   need widening or side bars.
 
-**Needs (P136):** the wide scissor and `fl_set_scissor` clamp, full-width
-fades, HUD and select-screen pieces moved by draw, something for the gaps on
-stages 0, 1, 4, 10 and 13, and a setting that is off by default, since it
-shows more than the arcade. All of it can live in `r_gu*.c` and `port/psp/`.
+### Built as `screen=wide` (P136, 2026-12-15)
+
+Off by default. The renderer side is in `r_gu.c` (`wide_clip`, `wide_frame`,
+`wide_test`), the list of pieces in `port/psp/host/psp_wide.c`.
+
+- **Pieces are recognised by their object's update function** (`o+0x10`) and
+  model bank (`o+0x84`), which are the same on every stage. Each mesh then
+  gets one treatment: moved out (names, level discs, select-screen panels),
+  stretched from the centre (life and Super bars), remapped piecewise (bar
+  frames, so the portrait borders keep their shape) or enlarged (menu
+  backdrops, title water).
+- **2D draws** that span exactly 0..640 (fades, fills) go to the screen edges.
+- **Stage gaps:** the far scenery is widened about the middle of the screen:
+  stage 0 10%, 1 and 10 14%, 4 14%, 13 21% (`far_scenery`).
+- **Left as they were:** hit counters and messages (long ones cross the
+  centre), and Ruby's ship Super, whose art ends 24 px from the right edge.
+
+Checked in PPSSPP: five gap stages walked wall to wall, 60 shots each: no
+clear colour at the edges (one stray pixel on stage 4). FIT and STRETCH: 64
+frames each of a walk on stage 0, identical to before.
+
+**FIT's side bars** are always black (2026-12-15): the frame clear used to
+paint them with the game's clear colour (attract, fights). `canvas_bind` now
+clears to black and puts the game's colour only inside the picture. PPSSPP,
+61 shots of attract, title and fights: bars all black, picture unchanged.
+
+**Speed** on the PSP-2003, the same fight (`fight6`), shown fps:
+
+| Frame | 1200 | 1500 | 1800 | 2100 | 2400 | 2700 | 3000 |
+|---|---|---|---|---|---|---|---|
+| fit | 60 | 60 | 59 | 60 | 60 | 60 | 45 |
+| wide | 60 | 60 | 54 | 55 | 60 | 54 | 37 |
+
+The game itself ran at full speed in both.
+
+## Intro rings: closer than a depth step (P149, 2026-12-15)
+
+The attract's MARVEL and CAPCOM rings face the camera 0.2 to 0.7 of a 16-bit
+GE depth step apart, so which one was in front changed from frame to frame on
+the PSP-2003. PPSSPP has finer depth and mostly hid it. `rec_layers` (`r_gu.c`)
+sorts such meshes by true depth and sets them two steps apart. It runs only
+inside the attract's frame function (`func_00143A60`): applied everywhere, it
+moved the fight portraits over their frames' corners.
+
+Black silhouettes in the intro's line-up are locked characters
+(`func_00142320` tints by the unlock mask), not a fault: `unlock=all` shows
+them in colour. Compare hardware and emulator with the same `unlock`.

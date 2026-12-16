@@ -18,6 +18,9 @@
 #include <string.h>
 #include "host.h"
 #include "../../render/render.h"
+#include "../../render/r_gu_wide.h"
+
+int psp_wide_piece(const u8 *o, const u8 *models, int mesh);   /* psp_wide.c */
 
 typedef float f32;
 
@@ -114,6 +117,7 @@ void __wrap_func_001538B0(u8 *o, u8 *n, u8 *q)
                 if (*(u32 *)(e + 4) & 0x200)
                     func_003DF850(0x66, (int)((((c >> 24) & 0xFF) >> 1) << 24 | (c & 0xFFFFFF)));
                 node_state(*(u32 *)(o + 0xD0), *(u32 *)(e + 4), *(volatile f32 *)(o + 0xE0), *(f32 *)(o + 0xE4));
+                if (r_gu_wide()) r_gu_wide_op(psp_wide_piece(o, t, (int)k));   /* P136 */
                 func_003F0500(*(s32 *)e);   /* the game passes a second, unused 0 */
                 if (*(u32 *)(e + 4) & 0x200) func_003DF850(0x66, (int)c);
             }
@@ -127,6 +131,18 @@ void __wrap_func_001538B0(u8 *o, u8 *n, u8 *q)
             a2 = q;
         }
     }
+    r_gu_wide_op(WIDE_NONE);
+}
+
+/* P149: the attract sequence's frame (src/grok_he_00143A60.c): its rings lie
+ * closer together than the GE's depth steps */
+void r_gu_layers(int on);   /* r_gu.c */
+void __real_func_00143A60(void);
+void __wrap_func_00143A60(void)
+{
+    r_gu_layers(1);
+    __real_func_00143A60();
+    r_gu_layers(0);
 }
 
 /* func_00152400 (src/w1813_v.c), the object's colour (state 0x66) before its

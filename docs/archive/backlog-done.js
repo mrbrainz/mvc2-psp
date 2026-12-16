@@ -1511,6 +1511,24 @@ window.BACKLOG_ARCHIVE = [
   "note": "port/psp/snd0 (atracdenc cb17070), builder, psp_pack.py, package.sh and CI added. The packaged macOS builder and psp_pack.py make identical SND0; it plays and loops in the XMB on hardware (2026-11-27, user). Windows and Linux builds: P131."
  },
  {
+  "id": "P136",
+  "order": 42,
+  "phase": "P2",
+  "size": "L",
+  "status": "Done",
+  "depends": [
+   "P135"
+  ],
+  "read": [
+   "port/docs/PSP.md#native-169-view-p135-2026-12-15-go-as-an-opt-in",
+   "port/render/r_gu.c"
+  ],
+  "title": "Widescreen: native 16:9 view as an opt-in setting",
+  "description": "Implement the approach P135 settles on: a wider projection and canvas, culling widened to match, HUD kept at the screen edges, and a setting beside FIT/STRETCH (off by default). Asked for by the user: fades and flashes cover the full width, not just the 4:3 middle; health and power bars lengthened to reach both screen edges; on character select, the left and right panels (the chosen character options) moved outwards away from the globe, with nothing left hanging.",
+  "done_when": "With the setting on, attract, select, fights and win screens fill 480x272 without stretched art, holes in the stage or clipped sprites, on hardware; with it off, frames are unchanged.",
+  "note": "`screen=wide` (off by default; L+R+Select cycles stretch, fit, wide). Attract, title, select, VS, fights and win screens fill the screen on the PSP-2003; fit and stretch frames are identical to before (PPSSPP, 64 each). Costs about 5 fps in the heaviest fights against fit. Hit counters stay at the 4:3 positions; continue, results and ending screens were not looked at."
+ },
+ {
   "id": "P99",
   "order": 43,
   "phase": "P4",
@@ -1925,6 +1943,22 @@ window.BACKLOG_ARCHIVE = [
   "description": "Use assets/mvc2-app-icon.png as the EBOOT builder's icon in every release package.",
   "done_when": "The .exe carries the icon resource, the .app shows AppIcon.icns, and the Linux packages ship the icon with a launcher installer.",
   "note": "package.sh makes the icon sizes with sips, the .icns with iconutil and the .exe resource with port/psp/builder/winres (stdlib Go). Verified 2026-11-27 on a test package: 7z lists ICON/1-5 + GROUP_ICON in the .exe, the .app is valid after ditto and shows the icon, install-launcher.sh writes a working .desktop."
+ },
+ {
+  "id": "P149",
+  "order": 60,
+  "phase": "P2",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/render/r_gu.c",
+   "port/docs/PSP.md"
+  ],
+  "title": "Intro rings drawn in the wrong order on the PSP",
+  "description": "Play-test on the PSP-2003: from CAPCOM PRESENTS into the intro the layers look wrong, in 4:3 and in wide.",
+  "done_when": "The attract sequence's rings keep their depth order on hardware.",
+  "note": "The MARVEL and CAPCOM rings sit 0.2 to 0.7 of a 16-bit depth step apart, so the GE swapped them from frame to frame. During the attract sequence, squarely facing meshes that close are now sorted by true depth and put two steps apart (`rec_layers`). PSP-2003 and PPSSPP agree over the whole intro; fights, select and fps unchanged."
  },
  {
   "id": "P128",
