@@ -2022,6 +2022,23 @@ window.BACKLOG_ARCHIVE = [
   "note": "The MARVEL and CAPCOM rings sit 0.2 to 0.7 of a 16-bit depth step apart, so the GE swapped them from frame to frame. During the attract sequence, squarely facing meshes that close are now sorted by true depth and put two steps apart (`rec_layers`). PSP-2003 and PPSSPP agree over the whole intro; fights, select and fps unchanged."
  },
  {
+  "id": "P150",
+  "order": 60,
+  "phase": "P4",
+  "size": "S",
+  "status": "Won't fix",
+  "depends": [],
+  "read": [
+   "port/psp/ref/ref_throw.c",
+   "port/tools/r12_returns.csv",
+   "port/docs/PSP.md"
+  ],
+  "title": "Browser port: throws of 31 characters never connect (shared code)",
+  "description": "Found in P123 on the wasm reference: the slot 9 dispatchers listed in ref_throw.c are generated as void, so func_00185630 gets 0 and the throw is dropped. The shared wasm build uses the same generated code; not tried in a browser. The fix is in shared files (R24 rows in r12_returns.csv, or gen_returns.py seeing calls through the table at +0x43C), so ask first. Void entries in slots 24 and 25 of the same tables may have the same fault; not checked.",
+  "done_when": "The fault is confirmed in the browser build, the shared fix is agreed and in, and ref_throw.c is no longer needed.",
+  "note": "2026-12-16: the browser port is not our code; we leave it alone. ref_throw.c stays, so the PSP reference is right without it."
+ },
+ {
   "id": "P128",
   "order": 61,
   "phase": "P5",

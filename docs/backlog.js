@@ -358,22 +358,6 @@ window.BACKLOG = {
    "title": "Thin line across Ruby's sprite as she walks",
    "description": "The user saw Ruby's sprite break apart while walking. Found once: a thin line of background between two sprite pieces (across the trousers) in captures of the PPSSPP window at 2x resolution, real speed, FIT, widescreen off. Not seen in 480x272 frames from PPSSPP or the PSP-2003 (12 PSP frames viewed). Logged piece edges meet exactly, so the cause is unknown: PPSSPP at 2x, or our drawing. The user could not see it again later.",
    "done_when": "The cause is known, and the line is fixed or shown to be PPSSPP-only (compare 1x and 2x)."
-  },
-  {
-   "id": "P150",
-   "order": 60,
-   "phase": "P4",
-   "size": "S",
-   "status": "Backlog",
-   "depends": [],
-   "read": [
-    "port/psp/ref/ref_throw.c",
-    "port/tools/r12_returns.csv",
-    "port/docs/PSP.md"
-   ],
-   "title": "Browser port: throws of 31 characters never connect (shared code)",
-   "description": "Found in P123 on the wasm reference: the slot 9 dispatchers listed in ref_throw.c are generated as void, so func_00185630 gets 0 and the throw is dropped. The shared wasm build uses the same generated code; not tried in a browser. The fix is in shared files (R24 rows in r12_returns.csv, or gen_returns.py seeing calls through the table at +0x43C), so ask first. Void entries in slots 24 and 25 of the same tables may have the same fault; not checked.",
-   "done_when": "The fault is confirmed in the browser build, the shared fix is agreed and in, and ref_throw.c is no longer needed."
   }
  ]
 };

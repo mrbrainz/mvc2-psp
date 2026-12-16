@@ -223,7 +223,7 @@ Seeds 17, 40 and 240 explained (P123, 2026-12-16, PPSSPP 1.20.4, `unlock=all`):
   dispatcher credited `void`, which hostify leaves void. MIPS passes the
   callee's `$v0` through, wasm gives 0. `port/psp/ref/ref_throw.c` keeps the
   result. The compiled PSP code keeps `$v0` in all 31. The shared wasm port
-  has the same fault by its generated code (P150); not tried in a browser.
+  has the same generated code; not tried in a browser, and not ours to fix (P150).
 - **240 (frame 4755, 1 ulp): both sides were wrong.** `func_00195B40` means
   to skip owner pose 0x80 but retail compares a sign-extended byte, so it
   reads 24 bytes at EE 0x00449220, before D_00449E20: four pointers, host
