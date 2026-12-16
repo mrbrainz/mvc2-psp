@@ -226,7 +226,16 @@ static void rt_update(void *u)
         r_set_discard(skip && !plat_step_is_last());
         { extern void psp_me_spike_step(void); psp_me_spike_step(); }   /* P114 spike */
         { extern void r_gu_me_poll(void); r_gu_me_poll(); }   /* P117: ME back to the firmware for a sleep */
-        mvc2_frame();
+        {   /* STEP_LOG=N (testing, P138): log each game step of N ms or more */
+            extern unsigned sceKernelGetSystemTimeLow(void);
+            static int limit = -1;
+            unsigned t0;
+            if (limit < 0) { const char *e = getenv("STEP_LOG"); limit = e ? atoi(e) : 0; }
+            t0 = limit ? sceKernelGetSystemTimeLow() : 0;
+            mvc2_frame();
+            if (limit && (t0 = sceKernelGetSystemTimeLow() - t0) >= (unsigned)limit * 1000)
+                fprintf(stderr, "[step] frame %ld: %u ms\n", (long)mvc2_host_frame, t0 / 1000);
+        }
         r_set_discard(0);
     }
     if (hashlog && mvc2_host_frame % 60 == 0)
@@ -345,6 +354,7 @@ int mvc2_psp_run(int frames)
             fprintf(stderr, "[host] script %s: %s\n", q, script_on ? "loaded" : "cannot read");
         }
         plat_init(0);
+        { extern void psp_hot_init(void) __attribute__((weak)); if (psp_hot_init) psp_hot_init(); }   /* P138 */
         plat_run(&app);
         fprintf(stderr, "[host] quit at frame %ld\n", (long)mvc2_host_frame);
     }

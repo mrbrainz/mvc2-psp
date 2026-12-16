@@ -76,6 +76,8 @@ window.BACKLOG = {
   "P135",
   "P136",
   "P137",
+  "P138",
+  "P139",
   "P14",
   "P140",
   "P142",
@@ -356,34 +358,6 @@ window.BACKLOG = {
    "title": "Check the XMB music encoder on Windows and Linux",
    "description": "mvc2-snd0 and the workflow's snd0 jobs have only run as a local macOS build. Run psp-release by hand (workflow_dispatch) after pushing, then check the packages.",
    "done_when": "The manual run passes, every builder package holds mvc2-snd0, and the Windows and Linux ones make an SND0.AT3 that matches macOS's or plays."
-  },
-  {
-   "id": "P138",
-   "order": 46,
-   "phase": "P4",
-   "size": "S",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/docs/PSP.md"
-   ],
-   "title": "Hardware speed: ~1 s stall at the start of every fight",
-   "description": "P134: each fight's start drops 52-55 frames (~0.9 s) past the 8-step limit. The time is in the game update (18.6 ms averaged over a 60-frame block), not in disc reads. Find what runs there (PROFILE_BLOCK, temporary timers), and make it cheaper or spread it out without changing game state.",
-   "done_when": "The stall's cause is recorded in PSP.md, and the frames dropped at fight start are measured before and after on hardware (MVC2_STATE_DUMP unchanged if code changed)."
-  },
-  {
-   "id": "P139",
-   "order": 46,
-   "phase": "P4",
-   "size": "S",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/docs/PSP.md"
-   ],
-   "title": "Hardware speed: stalls entering the win quote, next-opponent globe and character select",
-   "description": "P134: smaller scene-change stalls than P138. Win pose to win quote drops 14-15 frames, the next-opponent globe spends ~0.4 s in the game update, and entering character select drops 36 frames. Find the cause; probably shared with P138, so do that first.",
-   "done_when": "Each stall's cause is in PSP.md and the dropped frames are measured before and after on hardware."
   },
   {
    "id": "P141",

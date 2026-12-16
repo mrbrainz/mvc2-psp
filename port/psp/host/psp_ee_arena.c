@@ -7,14 +7,20 @@
  * lowers lim; it only ever grows between resets, so its peak is its live
  * size.  The handle pool (func_003F0C60): handles in a 0x3000-entry table,
  * `total` live bytes, `cur` its extent (the game compacts it with
- * func_003F0E60).  Read-only: the wraps call through unchanged. */
+ * func_003F0E60).
+ *
+ * P138: the pool's alloc looks for the first free table entry from entry 0;
+ * with thousands live that was a quarter of a fight's load.  The wrap below
+ * gives the same handles, starting at pool_hint: no entry before it is free.
+ * Frees (func_003DB9E0, the only way in) lower it; an empty pool resets it. */
 #include <stdint.h>
 #include <stdio.h>
 #include "mvc2_stubs.h"
 #include "host.h"
 
 typedef struct { u32 base, start, end, cur, lim, align; } Bump;   /* lim: end less what mode 1 took */
-typedef struct { s32 n; s32 cap; void *tab; s32 dir; u32 cur; u32 base; s32 align; u32 total; } Pool;
+typedef struct { u32 addr, size; s32 owner, z; } Entry;
+typedef struct { s32 n; s32 cap; Entry *tab; s32 dir; u32 cur; u32 base; s32 align; u32 total; } Pool;
 
 void *__real_func_003F09C0(Bump *h, u32 n, s32 commit);
 u32 __real_func_003F0C60(Pool *a, u32 size, u32 align);
@@ -30,15 +36,39 @@ void *__wrap_func_003F09C0(Bump *h, u32 n, s32 commit)
     return r;
 }
 
+extern s32 func_003F0B20(s32 *p);   /* free bytes */
+static s32 pool_hint;
+
+s32 __real_func_003DB9E0(s32 handle);
+s32 __wrap_func_003DB9E0(s32 handle)
+{
+    if (handle - 1 < pool_hint) pool_hint = handle > 0 ? handle - 1 : 0;
+    return __real_func_003DB9E0(handle);
+}
+
 u32 __wrap_func_003F0C60(Pool *a, u32 size, u32 align)
 {
-    u32 r = __real_func_003F0C60(a, size, align);
-    if (a == (Pool *)EE_BSS_PTR(0x005BF280)) {
-        if (!r) pool_fails++;
-        if (a->total > pool_live_peak) pool_live_peak = a->total;
-        if (a->cur - a->base > pool_ext_peak) pool_ext_peak = a->cur - a->base;
+    Entry *t = a->tab;
+    s32 i, n = a->n;
+    if (a != (Pool *)EE_BSS_PTR(0x005BF280)) return __real_func_003F0C60(a, size, align);
+    if ((u32)func_003F0B20((s32 *)a) <= size + align) { pool_fails++; return 0; }
+    for (i = a->total ? pool_hint : 0; i < n && t[i].size; i++) ;
+    pool_hint = i;
+    if (i == n) { pool_fails++; return 0; }
+    t[i].z = 0;
+    t[i].size = size;
+    t[i].owner = a->align;
+    if (a->dir) {
+        t[i].addr = ~(align - 1) & (a->cur + align - 1);
+        a->cur = t[i].addr + size;
+    } else {
+        t[i].addr = ~(align - 1) & (a->cur - size);
+        a->cur = t[i].addr;
     }
-    return r;
+    a->total += size;
+    if (a->total > pool_live_peak) pool_live_peak = a->total;
+    if (a->cur - a->base > pool_ext_peak) pool_ext_peak = a->cur - a->base;
+    return (u32)i + 1;
 }
 
 /* P80: the fixed game heaps func_00414CB0 (src/hk11_a.c) carves from the

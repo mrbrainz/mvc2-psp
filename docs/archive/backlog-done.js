@@ -1680,6 +1680,36 @@ window.BACKLOG_ARCHIVE = [
   "note": "The loop starts the next step without waiting for the vblank when late or heavy, with the GE held until the flip (platform_psp.c, r_gu.c; MVC2_PACE_CARRY=0 off); a stray 1 ms polling wait is gone and mesh batches are 32. PSP-2003: fight6 carnival and clock tower mostly 30 -> 59.94 fps (worst block 51) at full logic rate, fixed-step shots identical, four arcade fights 26-50 -> 53-59 fps. Drawn step + GE wait is 13.6 ms on the clock tower but 15.5 on the carnival, over the 15 ms in done_when; tearing cannot be seen in shots."
  },
  {
+  "id": "P138",
+  "order": 46,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md"
+  ],
+  "title": "Hardware speed: ~1 s stall at the start of every fight",
+  "description": "P134: each fight's start drops 52-55 frames (~0.9 s) past the 8-step limit. The time is in the game update (18.6 ms averaged over a 60-frame block), not in disc reads. Find what runs there (PROFILE_BLOCK, temporary timers), and make it cheaper or spread it out without changing game state.",
+  "done_when": "The stall's cause is recorded in PSP.md, and the frames dropped at fight start are measured before and after on hardware (MVC2_STATE_DUMP unchanged if code changed).",
+  "note": "The whole scene loads and builds its models in one game step; quicker allocation, copies and unpacking, and music read in the background take a fight's start from 993 to 448 ms and 52 to 21 dropped frames (PSP-2003, over USB). Game state unchanged (compare_ports.py). Not timed from the memory stick."
+ },
+ {
+  "id": "P139",
+  "order": 46,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md"
+  ],
+  "title": "Hardware speed: stalls entering the win quote, next-opponent globe and character select",
+  "description": "P134: smaller scene-change stalls than P138. Win pose to win quote drops 14-15 frames, the next-opponent globe spends ~0.4 s in the game update, and entering character select drops 36 frames. Find the cause; probably shared with P138, so do that first.",
+  "done_when": "Each stall's cause is in PSP.md and the dropped frames are measured before and after on hardware.",
+  "note": "Same cause and fixes as P138: dropped frames 33 to 15 entering character select, 14 to 8 at the globe, 2 to 1 at the win quote (PSP-2003, over USB)."
+ },
+ {
   "id": "P143",
   "order": 47,
   "phase": "P4",

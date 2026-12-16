@@ -21,6 +21,15 @@ static size_t sce_read_at(void *ctx, uint64_t off, void *dst, size_t n)
     int r = psp_disc_io_read(&a);
     return r > 0 ? (size_t)r : 0;
 }
+/* P138: n bytes at image offset off, in the background (psp_disc_io.h);
+ * -1 when src is not this file read as it is (a raw .bin) */
+int psp_disc_read_bg(const FsSource *src, uint64_t off, void *dst, size_t n)
+{
+    if (src->read_at != sce_read_at) return -1;
+    off += src_ctx.base;
+    PspDiscRead a = { src_ctx.fd, (unsigned)off, (unsigned)(off >> 32), dst, (unsigned)n };
+    return psp_disc_io_bg(&a);
+}
 static void sce_close(void *ctx) { psp_disc_io_close(((SceSrc *)ctx)->fd); }
 
 /* An EBOOT.PBP's DATA.PSAR, when packed: base and size, 0 = none */

@@ -13,6 +13,8 @@ static unsigned st_bytes, st_us;
 /* P144: a file left open on the memory stick is dead after sleep (reads fail
  * until it is opened again, and the stick itself takes a while to return).
  * Callers hold a slot number; the real descriptor is renewed behind it. */
+static SceUID lock = -1;   /* one read at a time: main thread and psp_disc_io_bg */
+
 #define SLOTS 4
 static struct { SceUID fd; SceOff size; char path[200]; } slot[SLOTS] = { { -1 }, { -1 }, { -1 }, { -1 } };
 int psp_disc_drop;   /* testing (DISC_DROP): close the descriptor behind the reader's back once */
@@ -22,6 +24,7 @@ int psp_disc_io_open(const char *path, unsigned *size_lo, unsigned *size_hi)
     SceUID fd;
     SceOff sz;
     int s = 0;
+    if (lock < 0) lock = sceKernelCreateSema("mvc2_disc", 0, 1, 1, NULL);
     while (s < SLOTS && slot[s].path[0]) s++;
     if (s == SLOTS || strlen(path) >= sizeof slot[s].path) return -1;
     fd = sceIoOpen(path, PSP_O_RDONLY, 0);
@@ -51,7 +54,7 @@ static int read_once(int s, SceOff off, void *dst, unsigned n)
     return r;
 }
 
-int psp_disc_io_read(const PspDiscRead *a)
+static int read_locked(const PspDiscRead *a)
 {
     SceOff off = (SceOff)a->off_lo | (SceOff)a->off_hi << 32;
     unsigned t0 = sceKernelGetSystemTimeLow();
@@ -68,6 +71,65 @@ int psp_disc_io_read(const PspDiscRead *a)
     st_bytes += (unsigned)r;
     st_us += sceKernelGetSystemTimeLow() - t0;
     return r;
+}
+
+int psp_disc_io_read(const PspDiscRead *a)
+{
+    int r;
+    sceKernelWaitSema(lock, 1, NULL);
+    r = read_locked(a);
+    sceKernelSignalSema(lock, 1);
+    return r;
+}
+
+#define BG_CHUNK (64u << 10)
+static PspDiscRead bg;
+static SceUID bg_th = -1;
+static volatile int bg_quit;
+
+static int bg_thread(SceSize args, void *argp)
+{
+    (void)args; (void)argp;
+    while (bg.n && !bg_quit) {
+        PspDiscRead a = bg;
+        unsigned lo = bg.off_lo;
+        int r;
+        if (a.n > BG_CHUNK) a.n = BG_CHUNK;
+        r = psp_disc_io_read(&a);
+        if (r <= 0) {
+            psp_log("[disc] background read failed\n");
+            memset(bg.dst, 0, bg.n);
+            break;
+        }
+        bg.dst = (char *)bg.dst + r;
+        bg.n -= (unsigned)r;
+        bg.off_lo += (unsigned)r;
+        bg.off_hi += bg.off_lo < lo;
+        sceKernelDelayThread(10000);   /* spread it out: a fight's first frames are the heaviest */
+    }
+    return 0;
+}
+
+void psp_disc_io_bg_stop(void)
+{
+    if (bg_th < 0) return;
+    bg_quit = 1;
+    sceKernelWaitThreadEnd(bg_th, NULL);
+    sceKernelDeleteThread(bg_th);
+    bg_th = -1;
+}
+
+/* above the main thread (0x20), which can be busy for a second while a scene
+ * loads; the reads mostly wait for the stick */
+int psp_disc_io_bg(const PspDiscRead *a)
+{
+    psp_disc_io_bg_stop();
+    bg = *a;
+    bg_quit = 0;
+    bg_th = sceKernelCreateThread("mvc2_disc", bg_thread, 0x1F, 0x2000, PSP_THREAD_ATTR_USER, NULL);
+    if (bg_th < 0) return -1;
+    if (sceKernelStartThread(bg_th, 0, NULL) < 0) { sceKernelDeleteThread(bg_th); bg_th = -1; return -1; }
+    return 0;
 }
 
 void psp_disc_io_close(int s)

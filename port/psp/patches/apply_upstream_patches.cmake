@@ -64,4 +64,12 @@ psp_patch(port/host/fe/fe_mesh.c port/host/fe/fe_mesh.c
 "#endif
         fl_clay_draw(h);
     }
-    return r;")
+    return r;"
+# P138: the vertex-map scratch is filled for every mesh of a scene load; the
+# packet's own size (slot +0x18) bounds its vertices better than 0x1000
+"    if (cap < 0x1000) cap = 0x1000;"
+"    {   /* PSP patch (port/psp/patches, P138) */
+        int most = *(s32 *)(clay_slot(c) + 0x18) / 0x10 + 1;
+        if (most <= 0 || most > 0x1000) most = 0x1000;
+        if (cap < most) cap = most;
+    }")

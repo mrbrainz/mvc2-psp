@@ -1156,6 +1156,42 @@ profiler's timer reads. Run B averages drawn and undrawn steps.
   (arcade opponents are random). Hypers were verified only from the shots
   (super flash, meter spent), and only Ruby Heart's.
 
+Scene-change stalls (P138, P139; 2026-12-16, PSP-2003 over PSPLink, so the
+reads are USB, not the stick; script `p138.txt` = the first fight of
+`p134.txt`, run on to the second, one run each, frame skip on):
+
+| Longest game steps, ms | Before | After |
+|---|---|---|
+| Entering character select (two steps) | 471 + 345 | 287 + 230 |
+| Fight 1 start | 993 | 448 |
+| Fight 2 start | 1005 | 462 |
+| Win quote | 157 | 138 |
+| Next-opponent globe | 366 | 242 |
+
+Frames dropped past the 8-step limit: character select 33 -> 15, fight
+starts 52 -> 21, win quote 2 -> 1, globe 14 -> 8.
+
+- **Cause, the same for all of them:** `func_00170170` loads a scene in one
+  game step and `func_00415590` builds its models there. Sampled, a fight's
+  start was the pool allocator's search for a free handle (a quarter of it),
+  the whole music track read before it plays (150 ms), the vertex-map scratch
+  in `fe_mesh.c` (16 KB filled per mesh, ~90 ms), byte-at-a-time copies
+  (~60 ms) and the models' own disc reads (~80 ms).
+- **Fixes:** `psp_ee_arena.c` starts the search where no earlier handle can
+  be free; `psp_audio.c` reads a track's first 128 KB and the rest on a
+  thread while it plays (`psp_disc_io_bg`); `psp_load.c` has the copies,
+  fills, LZ unpack, record walk and float conversion; the scratch is sized by
+  the packet (`patches/`).
+- **Unchanged state:** `compare_ports.py`, 300 per-frame records and three
+  snapshots (character select, fight start) identical up to the heap's end
+  (PPSSPP). The unpack and the conversion were also compared with the
+  originals' logic on the Mac (3,000 random streams, 44 million floats).
+- **What is left** is spread thin: model building, matrix set-up, the index
+  sort (its order for equal keys is game state, so it stays) and disc reads.
+- **Not checked:** the same figures reading from the memory stick.
+- **Tools:** `STEP_LOG=N` logs game steps of N ms or more. `SLOW_STEP=N` in a
+  HOTPROF build samples the call stack of such steps (`psp_hot.c`).
+
 Pacing after an overrun (P137, 2026-12-15, PSP-2003, `p134.txt` as run B,
 one build, A/B against `MVC2_PACE_DROP=0`, one run each):
 - **Rule (`platform_psp.c`):** when a frame is one vblank late and the
