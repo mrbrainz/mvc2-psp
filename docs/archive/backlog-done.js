@@ -1755,6 +1755,24 @@ window.BACKLOG_ARCHIVE = [
   "note": "psp_disc_io.c reopens the disc file after a failed read and retries for up to 10 s. Closing the file mid-run is survived in PPSSPP and on the PSP-2003; the user reports that sleep and wake works with the build on the memory stick. The cause of the original freeze was inferred, not traced."
  },
  {
+  "id": "P42",
+  "order": 48,
+  "phase": "P4",
+  "size": "S",
+  "status": "Done",
+  "depends": [
+   "P06",
+   "P123"
+  ],
+  "read": [
+   "port/docs/ORACLE_FUZZ.md"
+  ],
+  "title": "Determinism check on PSP",
+  "description": "Run fuzz seeds on PSP build and compare hashes with native.",
+  "done_when": "Selected seeds match frame for frame.",
+  "note": "2026-12-16: seeds 1-22, 40 and 240 match the wasm reference (player records, game block, pads, RNG) from frame 400 to the end on PPSSPP. Two faults fixed on the way: three characters missing from ref_throw.c (seed 6) and an uninitialised read in the draw order (seed 13, psp_layers.c). Not run on hardware or against retail PS2."
+ },
+ {
   "id": "P74",
   "order": 49,
   "phase": "P6",
@@ -2033,7 +2051,7 @@ window.BACKLOG_ARCHIVE = [
    "port/tools/r12_returns.csv",
    "port/docs/PSP.md"
   ],
-  "title": "Browser port: throws of 31 characters never connect (shared code)",
+  "title": "Browser port: throws of 34 characters never connect (shared code)",
   "description": "Found in P123 on the wasm reference: the slot 9 dispatchers listed in ref_throw.c are generated as void, so func_00185630 gets 0 and the throw is dropped. The shared wasm build uses the same generated code; not tried in a browser. The fix is in shared files (R24 rows in r12_returns.csv, or gen_returns.py seeing calls through the table at +0x43C), so ask first. Void entries in slots 24 and 25 of the same tables may have the same fault; not checked.",
   "done_when": "The fault is confirmed in the browser build, the shared fix is agreed and in, and ref_throw.c is no longer needed.",
   "note": "2026-12-16: the browser port is not our code; we leave it alone. ref_throw.c stays, so the PSP reference is right without it."

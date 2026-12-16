@@ -1,7 +1,7 @@
 /* P123: the throw check's result, for the reference (wasm) only.
  *
  * func_00185630 returns what slot 9 (+0x24) of the character's callback table
- * (+0x43C) returns: the player the throw caught, or 0.  For 31 characters
+ * (+0x43C) returns: the player the throw caught, or 0.  For 34 characters
  * slot 9 is a one-line dispatcher credited as void; on MIPS (PS2 and PSP)
  * the callee's $v0 comes through it, in wasm a void function gives 0, so
  * those throws never happened in the reference.  Here the same table entry
@@ -10,6 +10,9 @@
 
 typedef s32 (*Gate)(u8 *, int, int, int);
 #define THROWS(X) \
+    X(func_001ECFE0, jtbl_0044F490) \
+    X(func_001FB410, jtbl_0044FD90) \
+    X(func_00221DC0, jtbl_004513E0) \
     X(func_0020F2A0, jtbl_004509B0) \
     X(func_002148A0, jtbl_00450D20) \
     X(func_002255A0, jtbl_004515A0) \

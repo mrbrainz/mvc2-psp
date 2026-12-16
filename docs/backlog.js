@@ -102,6 +102,7 @@ window.BACKLOG = {
   "P33",
   "P34",
   "P35",
+  "P42",
   "P51",
   "P53",
   "P54",
@@ -239,24 +240,6 @@ window.BACKLOG = {
    "title": "Full-speed on hardware",
    "description": "Profile on real PSP (333MHz); fix hotspots, consider ME offload for audio.",
    "done_when": "Locked 60fps in 3v3 fights on target model."
-  },
-  {
-   "id": "P42",
-   "order": 48,
-   "phase": "P4",
-   "size": "S",
-   "status": "Ready",
-   "depends": [
-    "P06",
-    "P123"
-   ],
-   "read": [
-    "port/docs/ORACLE_FUZZ.md"
-   ],
-   "title": "Determinism check on PSP",
-   "description": "Run fuzz seeds on PSP build and compare hashes with native.",
-   "done_when": "Selected seeds match frame for frame.",
-   "note": "Reference: port/psp/ref (wasm runner with the PSP's game-flow wraps), PSP.md 'Determinism check (P42)'. Seeds 1, 17, 40, 240 (PPSSPP; seed 1 also PSP-2003): boot, menus, select and RNG identical to the fight; then float drift from build-time folding (P122), seeds 17 and 40 split. Fixed on the way: libgcc double->float rounding (psp_fpu.c), newlib cosf (psp_libm.c, musl)."
   },
   {
    "id": "P76",

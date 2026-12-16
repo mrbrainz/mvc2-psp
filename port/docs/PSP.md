@@ -219,10 +219,10 @@ Seeds 17, 40 and 240 explained (P123, 2026-12-16, PPSSPP 1.20.4, `unlock=all`):
   and game block differ. Only host pointer values do.
 - **17 (frame 3889), 40 (frame 2400): the reference was wrong.** A throw
   connected on the PSP and not in wasm. `func_00185630` returns the result of
-  slot 9 of the character's callback table; for 31 characters that is a
+  slot 9 of the character's callback table; for 34 characters that is a
   dispatcher credited `void`, which hostify leaves void. MIPS passes the
   callee's `$v0` through, wasm gives 0. `port/psp/ref/ref_throw.c` keeps the
-  result. The compiled PSP code keeps `$v0` in all 31. The shared wasm port
+  result. The compiled PSP code keeps `$v0` in all 34. The shared wasm port
   has the same generated code; not tried in a browser, and not ours to fix (P150).
 - **240 (frame 4755, 1 ulp): both sides were wrong.** `func_00195B40` means
   to skip owner pose 0x80 but retail compares a sign-extended byte, so it
@@ -241,6 +241,23 @@ Seeds 17, 40 and 240 explained (P123, 2026-12-16, PPSSPP 1.20.4, `unlock=all`):
   compare per attached object); retail PS2 for these seeds.
 - Run several PPSSPPs at once with `HOME=<dir>` (own `.config/ppsspp` each);
   `XDG_CONFIG_HOME` is ignored.
+
+24 seeds (P42, 2026-12-16, PPSSPP 1.20.4, `unlock=all`):
+- **Result:** seeds 1-22, 40 and 240 match the reference on every compared
+  frame from 400 to the end of the script: 0 words of the player records and
+  game block, and the same pads, rand seed and game RNG.
+- **6 (frame 2438): the reference was wrong.** The throw fault above, on
+  Guile. `ref_throw.c` first listed 31 characters; three tables were missed
+  (`jtbl_0044F490`, `jtbl_0044FD90`, `jtbl_004513E0`). 752 words to 0.
+- **13 (frame 3234): the result depended on the build.** `func_001817E0`
+  (players' draw order) reads the saved layer of an opponent who may have
+  left play, which is uninitialised stack. `port/psp/host/psp_layers.c` (PSP
+  and reference) uses that opponent's own layer there. 3 words (two layers, one
+  depth) to 0. What the PS2's stack held is not known, so this makes the
+  builds agree; it does not show that they match the PS2 there.
+- **Not checked:** hardware; frames before 400; EE BSS and heap outside the
+  player and game blocks; frame rate with `psp_layers.c` (same sort, one small
+  loop more); retail PS2 for these seeds.
 
 Build-time float folding (P122, 2026-11-26):
 - **Change:** `port/psp/cmake/psp-fp-cc.pl`, the compiler launcher of
