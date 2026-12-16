@@ -1943,6 +1943,22 @@ window.BACKLOG_ARCHIVE = [
   "note": "newlib's powf returns NaN on the PSP (powf(10,-0.355) = 7FC00001), so the music gain was NaN or 1.0 depending on the run: infinite gain, 31% of samples clipped. db10_to_gain now uses expf; MVC2_PCM_CAPTURE=S writes the output to pcm.raw. PSP-2003: 4/4 attract runs clean, fight6 matches PPSSPP (0.67% clipped on both, P125)."
  },
  {
+  "id": "P123",
+  "order": 58,
+  "phase": "P4",
+  "size": "M",
+  "status": "Done",
+  "depends": [],
+  "read": [
+   "port/docs/PSP.md",
+   "port/psp/ref/ref_main.c"
+  ],
+  "title": "Fuzz seeds 17 and 40 split from the reference with identical game memory",
+  "description": "Seed 40 (PPSSPP, after P122): EE BSS identical to the reference through frame 2399 (GS packet words aside); at frame 2400 a character's sub-state p[0x20D] selects func_002A5D10 (jtbl_00458680) on the PSP only, which spawns func_0015D010's 15 particles (60 libc rand calls), while the reference advances the game RNG instead. Same with every PSP-side replacement set to the game's body. The deciding input is outside EE BSS: heap, sound status (PSP mixes on a real-time thread, the reference 1/60 s per frame) or pad data. Seed 17 splits at frame 3889, probably the same; seed 240 has one word 1 ulp off at frame 4755 (0x004F2D18).",
+  "done_when": "The input that differs is named and made to match; P42 seeds 1, 17, 40, 240 match the reference frame for frame.",
+  "note": "2026-12-16: seeds 1, 17, 40, 240 match (0 words, PPSSPP, frame 400 to the end). 17 and 40 were the reference dropping a throw check's result in wasm (ref_throw.c); 240 was a retail read before a table that hits host pointers (psp_pose80.c). Not run on hardware; PSP.md 'Seeds 17, 40 and 240 explained'."
+ },
+ {
   "id": "P125",
   "order": 59,
   "phase": "P5",

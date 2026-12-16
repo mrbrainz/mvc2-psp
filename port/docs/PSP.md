@@ -213,6 +213,35 @@ seed and game RNG included. Then:
   (player 0 +0x510 differed); the P101 hot build stops at frame ~2100 of these
   scripts on both PPSSPP and hardware.
 
+Seeds 17, 40 and 240 explained (P123, 2026-12-16, PPSSPP 1.20.4, `unlock=all`):
+- **Result:** seeds 1, 17, 40, 240 match the reference from frame 400 to the
+  end of the script (5911, 4986, 5877, 4967): 0 words of the player records
+  and game block differ. Only host pointer values do.
+- **17 (frame 3889), 40 (frame 2400): the reference was wrong.** A throw
+  connected on the PSP and not in wasm. `func_00185630` returns the result of
+  slot 9 of the character's callback table; for 31 characters that is a
+  dispatcher credited `void`, which hostify leaves void. MIPS passes the
+  callee's `$v0` through, wasm gives 0. `port/psp/ref/ref_throw.c` keeps the
+  result. The compiled PSP code keeps `$v0` in all 31. The shared wasm port
+  has the same fault by its generated code (P150); not tried in a browser.
+- **240 (frame 4755, 1 ulp): both sides were wrong.** `func_00195B40` means
+  to skip owner pose 0x80 but retail compares a sign-extended byte, so it
+  reads 24 bytes at EE 0x00449220, before D_00449E20: four pointers, host
+  addresses in our builds. Attached objects got a build-dependent place and
+  layer, and the draw depth moved a step. `port/psp/host/psp_pose80.c`
+  (PSP and reference) gives that read the PS2's values.
+- **The seeds play differently since 2026-12-15:** the button config change
+  (`psp_btncfg.c`) maps the scripts' presses to other attacks, so 17 and 240
+  no longer reach those frames. Both causes were checked on builds of the
+  14 Dec commit (a3785ee8b): 17 goes from 262 words to 0 with the throw fix,
+  240 from 1 to 0 with the pose fix.
+- **Not checked:** hardware; frames before 400; EE BSS and heap outside the
+  player and game blocks (full snapshots taken only at seed 40's frame 2399
+  and seed 240's 4754-4756); frame rate with the new wrapper (one byte
+  compare per attached object); retail PS2 for these seeds.
+- Run several PPSSPPs at once with `HOME=<dir>` (own `.config/ppsspp` each);
+  `XDG_CONFIG_HOME` is ignored.
+
 Build-time float folding (P122, 2026-11-26):
 - **Change:** `port/psp/cmake/psp-fp-cc.pl`, the compiler launcher of
   `mvc2_game_code` and `psp_host_core` (`MVC2_PSP_STRICT_FP`, on;

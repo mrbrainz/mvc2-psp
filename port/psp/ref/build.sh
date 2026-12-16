@@ -13,7 +13,7 @@ mkdir -p "$B/psp_ref"
 # the frontend the PSP links (fe_render, fe_mesh, fe_char) on the renderer over
 # swgl and the mixer with no device, as port/generic/build.sh
 OBJS=
-for f in psp/ref/ref_main.c psp/host/psp_script.c psp/host/psp_1p.c psp/host/psp_btncfg.c psp/host/psp_credits.c host/fe/fe_render.c host/fe/fe_mesh.c host/fe/fe_char.c \
+for f in psp/ref/ref_main.c psp/ref/ref_throw.c psp/host/psp_script.c psp/host/psp_1p.c psp/host/psp_btncfg.c psp/host/psp_credits.c psp/host/psp_pose80.c host/fe/fe_render.c host/fe/fe_mesh.c host/fe/fe_char.c \
          host/fe/fe_audio.c render/r_gl.c render/r_char.c render/r_mesh.c render/decode.c render/r_font.c \
          render/swgl.c audio/adx.c audio/vag.c audio/hdbank.c audio/resample.c audio/synth.c audio/tsd.c \
          audio/audio.c audio/wav.c audio/dcse.c; do
@@ -23,7 +23,7 @@ for f in psp/ref/ref_main.c psp/host/psp_script.c psp/host/psp_1p.c psp/host/psp
   OBJS="$OBJS $o"
 done
 L=$(printf '%s\n' "$LINK" | sed -e "s| CMakeFiles/mvc2_host.dir/stubs/host_main.c.o |$OBJS |" \
-      -e 's|-o mvc2_host.js|-o mvc2_psp_ref.js -Wl,--wrap=func_00130040,--wrap=func_00128CA0,--wrap=func_00149690,--wrap=func_00149020,--wrap=func_00149380,--wrap=func_003D4C10,--wrap=func_003D4950,--wrap=func_0012F6F0,--wrap=func_0038B8C0,--wrap=func_0016B440|' -e 's|mvc2_host.map|mvc2_psp_ref.map|')
+      -e 's|-o mvc2_host.js|-o mvc2_psp_ref.js -Wl,--wrap=func_00130040,--wrap=func_00128CA0,--wrap=func_00149690,--wrap=func_00149020,--wrap=func_00149380,--wrap=func_003D4C10,--wrap=func_003D4950,--wrap=func_0012F6F0,--wrap=func_0038B8C0,--wrap=func_0016B440,--wrap=func_00185630,--wrap=func_00195B40|' -e 's|mvc2_host.map|mvc2_psp_ref.map|')
 case "$L" in *ref_main.o*mvc2_psp_ref.js*) ;; *) echo "build.sh: mvc2_host link line not as expected" >&2; exit 1 ;; esac
 (cd "$B" && eval "$L")
 echo "$B/mvc2_psp_ref.js"

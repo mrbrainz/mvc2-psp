@@ -62,6 +62,7 @@ window.BACKLOG = {
   "P12",
   "P121",
   "P122",
+  "P123",
   "P124",
   "P125",
   "P126",
@@ -244,7 +245,7 @@ window.BACKLOG = {
    "order": 48,
    "phase": "P4",
    "size": "S",
-   "status": "Blocked",
+   "status": "Ready",
    "depends": [
     "P06",
     "P123"
@@ -256,22 +257,6 @@ window.BACKLOG = {
    "description": "Run fuzz seeds on PSP build and compare hashes with native.",
    "done_when": "Selected seeds match frame for frame.",
    "note": "Reference: port/psp/ref (wasm runner with the PSP's game-flow wraps), PSP.md 'Determinism check (P42)'. Seeds 1, 17, 40, 240 (PPSSPP; seed 1 also PSP-2003): boot, menus, select and RNG identical to the fight; then float drift from build-time folding (P122), seeds 17 and 40 split. Fixed on the way: libgcc double->float rounding (psp_fpu.c), newlib cosf (psp_libm.c, musl)."
-  },
-  {
-   "id": "P123",
-   "order": 58,
-   "phase": "P4",
-   "size": "M",
-   "status": "Ready",
-   "depends": [],
-   "read": [
-    "port/docs/PSP.md",
-    "port/psp/ref/ref_main.c"
-   ],
-   "title": "Fuzz seeds 17 and 40 split from the reference with identical game memory",
-   "description": "Seed 40 (PPSSPP, after P122): EE BSS identical to the reference through frame 2399 (GS packet words aside); at frame 2400 a character's sub-state p[0x20D] selects func_002A5D10 (jtbl_00458680) on the PSP only, which spawns func_0015D010's 15 particles (60 libc rand calls), while the reference advances the game RNG instead. Same with every PSP-side replacement set to the game's body. The deciding input is outside EE BSS: heap, sound status (PSP mixes on a real-time thread, the reference 1/60 s per frame) or pad data. Seed 17 splits at frame 3889, probably the same; seed 240 has one word 1 ulp off at frame 4755 (0x004F2D18).",
-   "done_when": "The input that differs is named and made to match; P42 seeds 1, 17, 40, 240 match the reference frame for frame.",
-   "note": "2026-12-14: PPSSPP 2.0 (new thread, interrupt and sceAudio timing) gives the same splits as 1.20.4: seed 40 at frame 2400 (140 words), seed 17 at 3889 (139 words), and 0 words differ between the two emulators' dumps. Emulator timing is ruled out; the input is in our code."
   },
   {
    "id": "P76",
@@ -373,6 +358,22 @@ window.BACKLOG = {
    "title": "Thin line across Ruby's sprite as she walks",
    "description": "The user saw Ruby's sprite break apart while walking. Found once: a thin line of background between two sprite pieces (across the trousers) in captures of the PPSSPP window at 2x resolution, real speed, FIT, widescreen off. Not seen in 480x272 frames from PPSSPP or the PSP-2003 (12 PSP frames viewed). Logged piece edges meet exactly, so the cause is unknown: PPSSPP at 2x, or our drawing. The user could not see it again later.",
    "done_when": "The cause is known, and the line is fixed or shown to be PPSSPP-only (compare 1x and 2x)."
+  },
+  {
+   "id": "P150",
+   "order": 60,
+   "phase": "P4",
+   "size": "S",
+   "status": "Backlog",
+   "depends": [],
+   "read": [
+    "port/psp/ref/ref_throw.c",
+    "port/tools/r12_returns.csv",
+    "port/docs/PSP.md"
+   ],
+   "title": "Browser port: throws of 31 characters never connect (shared code)",
+   "description": "Found in P123 on the wasm reference: the slot 9 dispatchers listed in ref_throw.c are generated as void, so func_00185630 gets 0 and the throw is dropped. The shared wasm build uses the same generated code; not tried in a browser. The fix is in shared files (R24 rows in r12_returns.csv, or gen_returns.py seeing calls through the table at +0x43C), so ask first. Void entries in slots 24 and 25 of the same tables may have the same fault; not checked.",
+   "done_when": "The fault is confirmed in the browser build, the shared fix is agreed and in, and ref_throw.c is no longer needed."
   }
  ]
 };
